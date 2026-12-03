@@ -296,6 +296,30 @@ function regrasClasseSuplemento(doc, poderesSup, regrasBase, config) {
 /* ---------------- Divindades ---------------- */
 
 /**
+ * Poderes concedidos com tipo ou subtipo errado no compêndio do suplemento (nome normalizado → deus).
+ * Corrigidos em memória na leitura (ver corrigirConcedidos), então a ficha recebe o tipo e o subtipo certos.
+ * - Convicção Ambiciosa e Exaltar Honra (Deuses de Arton): subtipo é o nome da pasta ("Ambição", "Honra").
+ * - Andarilho Carregado (Deuses de Arton): tipo "classe" em vez de "concedido".
+ * - Golpe Semântico (Deuses de Arton): tipo "ability" e subtipo vazio.
+ */
+const CONCEDIDOS_CORRIGIDOS = new Map([
+	[normalizar("Convicção Ambiciosa"), "Valkaria"],
+	[normalizar("Exaltar Honra"), "Lin-Wu"],
+	[normalizar("Andarilho Carregado"), "Valkaria"],
+	[normalizar("Golpe Semântico"), "Tanna-Toh"]
+]);
+
+function corrigirConcedidos(poderes) {
+	for (const p of poderes) {
+		const deus = CONCEDIDOS_CORRIGIDOS.get(normalizar(p.name));
+		if (!deus || (p.system?.tipo === "concedido" && p.system?.subtipo === deus)) continue;
+		const mudancas = { "system.tipo": "concedido", "system.subtipo": deus };
+		if (typeof p.updateSource === "function") p.updateSource(mudancas);
+		else Object.assign(p.system ??= {}, { tipo: "concedido", subtipo: deus });
+	}
+}
+
+/**
  * Distribui os poderes concedidos do suplemento: os de deuses maiores entram na lista do deus
  * (inclusive os de vários deuses, "Lena, Thyatis"); os do Guia de Deuses Menores viram deuses
  * novos, sem restrição de devotos (o compêndio não traz essa informação).
@@ -422,6 +446,7 @@ export async function carregarSuplementos(base, config) {
 	const ignorar = new Set(config.ignorarClasses ?? []);
 	const porTipo = (t) => docs.filter((d) => d.type === t);
 	const poderesSup = porTipo("poder");
+	corrigirConcedidos(poderesSup);
 
 	const out = {
 		ligado: true,
