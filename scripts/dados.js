@@ -1324,7 +1324,12 @@ const PODERES_DO_CONSTRUTOR = [
 		tipo: "ability", subtipo: "Sentinela", exclusivo: true,
 		img: `${ICONES_CLASSE}/conjuradores/caminho-arcanista-bruxo.webp`,
 		descricao: "<p>Você lança magias misturando combate e feitiçaria. Para lançar uma magia em combate, você deve empunhar uma arma com a qual seja proficiente com uma mão (e gesticular com a outra) ou fazer um teste de Misticismo (CD 20 + o custo em PM da magia; se falhar, a magia não funciona, mas você gasta os PM mesmo assim). Fora de combate, deve pelo menos estar com uma das mãos sobre esta arma ou precisa fazer o mesmo teste. Você não precisa fazer testes de Misticismo para lançar magias arcanas se estiver usando uma armadura leve, e também recebe uma armadura leve como seu equipamento inicial no 1º nível. Seu atributo-chave para lançar magias é Inteligência.</p><p><em>Construtor:</em> o sentinela começa com 12 PV + Con e ganha 4 PV + Con por nível; o sistema calcula o 1º nível como 4× os PV por nível (16), então esta habilidade aplica –4 PV.</p>",
-		efeitos: (img) => [efeitoSomar("Caminho do Sentinela", img, [["system.attributes.pv.bonus.total", -4]])]
+		// –4 PV (ver acima) e Inteligência somada aos PM, como o Caminho do Arcanista faz no sistema
+		efeitos: (img) => {
+			const efeito = efeitoSomar("Caminho do Sentinela", img, [["system.attributes.pv.bonus.total", -4]]);
+			efeito.system.changes.push({ key: "system.attributes.pm.atributos.int", value: true, type: "override", phase: "initial", priority: null });
+			return [efeito];
+		}
 	},
 	{
 		nome: "Gladiomancia",
