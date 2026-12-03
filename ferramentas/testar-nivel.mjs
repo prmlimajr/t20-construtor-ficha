@@ -1244,7 +1244,24 @@ if (sup) {
 		n = lista(v, true);
 		conferir(n.nivelPersonagem === 11 && n.escolhas.filter((e) => e.distinto).length === 2, "homebrew: no 11º nível (campeão), os dois Aumentos de novo");
 	}
-	console.log("  ✓ conferido (poder de classe uma vez por patamar; homebrew: dois Aumentos nos 5º/11º níveis, atributos diferentes)");
+
+	// com a homebrew configurada para 1: um Aumento só ao entrar no patamar, e nenhum como poder de classe
+	{
+		const v = virtualDe(novoAtor("Guerreiro", docs1), "aumento homebrew 1");
+		let n = lista(v, 1);
+		conferir(!n.poderesClasse.some((o) => /^Aumento de Atributo/.test(o.nome)) && !n.escolhas.some((e) => e.distinto), "homebrew (1): no 2º nível, nenhum Aumento de Atributo");
+		for (let i = 2; i <= 4; i++) await subir(v, 1);
+		n = lista(v, 1);
+		const doPatamar = n.escolhas.filter((e) => e.distinto === "aumentoAtributo");
+		conferir(n.nivelPersonagem === 5 && doPatamar.length === 1 && doPatamar[0].opcoes.length === 6 && doPatamar[0].titulo === "Aumento de Atributo do patamar",
+			`homebrew (1): no 5º nível, um Aumento de Atributo do patamar (${n.escolhas.map((e) => e.titulo).join(", ")})`);
+		const uuidDes = doPatamar[0].opcoes.find((o) => o.nome === aumento("Destreza")).doc.uuid;
+		const r5 = await subir(v, 1, null, { [doPatamar[0].id]: uuidDes });
+		conferir(r5.res.ok && v.items.filter((i) => /Aumento de Atributo/.test(i.name)).map((i) => i.name).join() === `5 - ${aumento("Destreza")}`,
+			`homebrew (1): só o Aumento (Destreza) entra na ficha no 5º nível (${v.items.filter((i) => /Aumento/.test(i.name)).map((i) => i.name)})`);
+		conferir(!lista(v, 1).poderesClasse.some((o) => /^Aumento de Atributo/.test(o.nome)), "homebrew (1): no 6º nível, Aumento continua fora dos poderes de classe");
+	}
+	console.log("  ✓ conferido (poder de classe uma vez por patamar; homebrew: um ou dois Aumentos nos 5º/11º níveis, atributos diferentes)");
 }
 
 /* ---------- 7. Plano de builds: árvore, validação e a janela preenchida pelo plano ---------- */

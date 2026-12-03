@@ -110,7 +110,8 @@ function fichaProjetada(ficha, nomesClasse, habilidades) {
 export function montarNivel({
 	dados, progressao, ficha, classe, lerPreRequisito, selecionavel = () => true, regrasPoderesClasse = {}, regrasClasses = {},
 	ehGeral = (p) => p.system?.tipo === "geral", grupoGeral = (p) => p.system?.subtipo || "Outros",
-	// homebrew: o Aumento de Atributo sai dos poderes de classe e vem duas vezes ao entrar num novo patamar
+	// homebrew: o Aumento de Atributo sai dos poderes de classe e vem ao entrar num novo patamar.
+	// Quantas vezes: 1 ou 2 (true = 2, como antes da configuração); false/0 = regra desligada
 	aumentoPorPatamar = false,
 	// marcas das distinções definidas pelo construtor (não estão em compêndio: entram pela admissão, aqui)
 	marcasDistincao = []
@@ -167,11 +168,14 @@ export function montarNivel({
 	// Na classe nova, também as escolhas de 1º nível de classes.json (ex.: Caminho do Arcanista → Linhagem,
 	// que só aparece para o Feiticeiro: "requer")
 	const defsEscolhas = [...(entrada.escolhas ?? []), ...(nova ? escolhasDeClasse(regra) : [])];
-	// homebrew (Aumento de Atributo por patamar): no 1º nível de um patamar novo, dois Aumentos em atributos diferentes
+	// homebrew (Aumento de Atributo por patamar): no 1º nível de um patamar novo, um ou dois Aumentos
+	// (dois: em atributos diferentes)
 	const patamarNovo = nivelPersonagem > 1 && patamarDe(nivelPersonagem) !== patamarDe(nivelPersonagem - 1);
-	if (aumentoPorPatamar && patamarNovo) {
-		for (const n of [1, 2]) {
-			defsEscolhas.push({ id: `aumentoAtributo${n}`, titulo: `Aumento de Atributo do patamar (${n}º)`, opcoes: AUMENTOS_DE_ATRIBUTO, distinto: "aumentoAtributo", repetivel: true });
+	const aumentosPatamar = aumentoPorPatamar === true ? 2 : Math.max(0, Math.min(2, Number(aumentoPorPatamar) || 0));
+	if (aumentosPatamar && patamarNovo) {
+		for (let n = 1; n <= aumentosPatamar; n++) {
+			const titulo = aumentosPatamar > 1 ? `Aumento de Atributo do patamar (${n}º)` : "Aumento de Atributo do patamar";
+			defsEscolhas.push({ id: `aumentoAtributo${n}`, titulo, opcoes: AUMENTOS_DE_ATRIBUTO, distinto: "aumentoAtributo", repetivel: true });
 		}
 	}
 	const escolhas = defsEscolhas.map((e) => {

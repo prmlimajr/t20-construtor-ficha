@@ -461,7 +461,8 @@
 .t20-construtor .cf-card.bloqueado .cf-card-nome { text-decoration: line-through; }
 
 /* ---------- Slideout ---------- */
-.t20-construtor .cf-principal { position: relative; overflow: hidden; }
+/* clip (e não só hidden): impede também a rolagem por script/foco enquanto o slideout desliza de fora da tela */
+.t20-construtor .cf-principal { position: relative; overflow: hidden; overflow: clip; }
 .t20-construtor .cf-slideout-fundo {
 	position: absolute;
 	inset: 0;

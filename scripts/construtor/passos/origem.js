@@ -4,6 +4,7 @@
 import { poder } from "../../dados.js";
 import { OFICIOS, expandirPericias, normalizar } from "../../regras.js";
 import { rotuloPericia, ordenarPericias } from "../comum.js";
+import { AUMENTOS_DE_ATRIBUTO } from "../../nivel.js";
 
 /**
  * Poderes de origem cujo benefício é outro poder, escolhido pelo jogador (lista do slideout).
@@ -11,7 +12,10 @@ import { rotuloPericia, ordenarPericias } from "../comum.js";
  */
 export const PODERES_COM_ESCOLHA = {
 	// Atlas de Arton (Nova Malpetrim): "Escolha um dos poderes de sua classe [...] Você recebe esse poder."
-	"futura lenda": { lista: "poderClasse", titulo: "Escolha um poder de sua classe", rotulo: "o poder de classe" }
+	"futura lenda": { lista: "poderClasse", titulo: "Escolha um poder de sua classe", rotulo: "o poder de classe", daClasse: true },
+	// Atlas de Arton (Deheon): "Você recebe +1 em um atributo à sua escolha." Entra na ficha como o
+	// Aumento de Atributo do atributo escolhido ("O - Aumento de Atributo (Força)"), que já traz o efeito de +1.
+	"aspirante a heroi": { lista: `poderes:${AUMENTOS_DE_ATRIBUTO.join("|")}`, titulo: "Escolha o atributo que recebe +1", rotulo: "o atributo" }
 };
 
 /**

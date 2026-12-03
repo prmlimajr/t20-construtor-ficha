@@ -28,7 +28,11 @@
 			},
 			"aumentoAtributoPatamar": {
 				"Nome": "Homebrew: Aumento de Atributo por patamar",
-				"Dica": "O Aumento de Atributo deixa de ser oferecido como poder de classe. Em compensação, ao entrar num novo patamar (5º, 11º e 17º níveis de personagem), o personagem recebe o poder Aumento de Atributo duas vezes, em atributos diferentes, escolhidos na subida de nível."
+				"Dica": "O Aumento de Atributo deixa de ser oferecido como poder de classe. Em compensação, ao entrar num novo patamar (5º, 11º e 17º níveis de personagem), o personagem recebe o poder Aumento de Atributo de graça (uma ou duas vezes, na configuração abaixo), escolhido na subida de nível."
+			},
+			"aumentoAtributoPatamarQtd": {
+				"Nome": "Homebrew: Aumentos de Atributo por patamar",
+				"Dica": "Quantos Aumentos de Atributo o personagem recebe de graça ao entrar num novo patamar, com a homebrew acima ligada. Com 2, os dois vão para atributos diferentes."
 			},
 			"subirNivel": {
 				"Nome": "Subir de nível",

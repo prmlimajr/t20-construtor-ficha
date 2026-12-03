@@ -67,7 +67,7 @@ export class Tela {
 				const nome = x.melhoriaNome ? `${x.nome} (${x.melhoriaNome})` : x.nome;
 				return x.qtd > 1 ? `${nome} (×${x.qtd})` : nome;
 			}).join(", "),
-			atributos: ATRIBUTOS.map((k) => ({ nome: NOMES_ATRIBUTOS[k], valor: sinal(this.atributoFinal(k)) }))
+			atributos: ATRIBUTOS.map((k) => ({ nome: NOMES_ATRIBUTOS[k], valor: sinal(this.atributoExibido(k)) }))
 		};
 	}
 }

@@ -9,6 +9,7 @@
  * A ordem importa: a regra de "classe" zera escolhas que a regra seguinte ("classe" ou Caminho) usa.
  */
 import { ATRIBUTOS } from "../regras.js";
+import { escolhaDoPoder } from "./passos/origem.js";
 
 export const INVALIDACOES = [
 	{
@@ -48,8 +49,10 @@ export const INVALIDACOES = [
 				e.complicacoes = [];
 				e.complicacaoPoder = "";
 			}
-			// Futura Lenda: o poder escolhido era da classe anterior
-			for (const o of Object.values(e.origens ?? {})) if (o) o.escolhasPoder = {};
+			// Futura Lenda: o poder escolhido era da classe anterior (o atributo do Aspirante a Herói continua)
+			for (const o of Object.values(e.origens ?? {})) {
+				for (const nome of Object.keys(o?.escolhasPoder ?? {})) if (escolhaDoPoder(nome)?.daClasse) delete o.escolhasPoder[nome];
+			}
 		}
 	},
 	{

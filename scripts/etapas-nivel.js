@@ -37,12 +37,16 @@ async function enriquecer(html) {
 /** { [chave]: lista } só quando a lista tem algo (o contexto das telas sem escolha interna fica como era). */
 const semVazio = (chave, lista) => (lista.length ? { [chave]: lista } : {});
 
-/** Homebrew "Aumento de Atributo por patamar" ligada? (fora do Foundry, desligada) */
+/**
+ * Homebrew "Aumento de Atributo por patamar": quantos Aumentos o personagem recebe ao entrar num novo
+ * patamar (1 ou 2), ou 0 se a regra está desligada (fora do Foundry, desligada).
+ */
 function homebrewAumento() {
 	try {
-		return !!game.settings.get(MODULE_ID, "aumentoAtributoPatamar");
+		if (!game.settings.get(MODULE_ID, "aumentoAtributoPatamar")) return 0;
+		return Number(game.settings.get(MODULE_ID, "aumentoAtributoPatamarQtd")) === 1 ? 1 : 2;
 	} catch {
-		return false;
+		return 0;
 	}
 }
 

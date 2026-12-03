@@ -259,7 +259,9 @@ export class ConstrutorFicha extends HandlebarsApplicationMixin(ApplicationV2) {
 			};
 			filtro.addEventListener("input", aplicar);
 			aplicar();
-			if (context.slideout?.animar) filtro.focus();
+			// sem rolar: no início da animação o slideout ainda está fora da tela (translateX(100%)) e o
+			// navegador rolaria a .cf-principal para mostrar o campo, dando um tranco no deslize
+			if (context.slideout?.animar) filtro.focus({ preventScroll: true });
 		}
 		// busca em listas agrupadas (ex.: raças): esconde cards e grupos sem resultado
 		const filtroLista = this.element.querySelector(".cf-lista-filtravel .cf-filtro-lista");
@@ -348,7 +350,7 @@ export class ConstrutorFicha extends HandlebarsApplicationMixin(ApplicationV2) {
 		if (this.faixaIdade) linhas.push(["Idade", this.faixaIdade.nome + (Number(e.idade?.anos) > 0 ? ` (${Number(e.idade.anos)} anos)` : "")]);
 		if (e.dinheiro !== null) linhas.push(["Tibares", ConstrutorFicha.formatarTibares(this.saldo)]);
 		const atributos = e.atrModo
-			? ATRIBUTOS.map((k) => ({ sigla: k.toUpperCase(), valor: sinal(this.atributoFinal(k)) }))
+			? ATRIBUTOS.map((k) => ({ sigla: k.toUpperCase(), valor: sinal(this.atributoExibido(k)) }))
 			: null;
 		return { linhas: linhas.map(([rotulo, valor]) => ({ rotulo, valor })), atributos };
 	}

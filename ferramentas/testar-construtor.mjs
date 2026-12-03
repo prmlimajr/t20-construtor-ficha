@@ -707,6 +707,48 @@ if (sup) {
 	console.log("  ✓ Futura Lenda: desmarcar o benefício ou trocar de classe limpa o poder");
 }
 
+/* ---------- Aspirante a Herói (Atlas de Arton, Deheon): +1 num atributo, como Aumento de Atributo ---------- */
+if (sup) {
+	const c = CENARIOS.find((x) => x.nome.includes("Futura Lenda"));
+	const dados = await dadosCom(c.config);
+	const wiz = new ConstrutorFicha(ator("Aspirante"));
+	await wiz._prepareContext();
+	wiz.estado = mergeObject(wiz.estado, c.estado(dados));
+	wiz.estado.periciasClasse = periciasDaClasse(wiz, 2);
+	const aspirante = poder(dados, "Aspirante a herói")?.name;
+	conferir(aspirante && dados.origensRegionais.find((o) => o.nome === "Deheon")?.poderes.includes(aspirante), "Aspirante a herói: benefício da origem regional Deheon");
+	wiz.estado.origens.regional = { nome: "Deheon", beneficios: [`poder:${aspirante}`], grupos: {}, escolhasPoder: {}, itens: {} };
+	const regional = wiz.passos().find((p) => p.id === "origem" && p.sub === "regional");
+	const campo = `origens.regional.escolhasPoder.${aspirante}`;
+	const doPlano = () => wiz.plano().gruposPoderes.flatMap((g) => g.poderes.map((p) => `${g.prefixo} - ${p.name}`));
+
+	// o benefício marcado tem o campo do atributo; sem escolha, fica pendente
+	const card = (await wiz.ctxOrigem("regional")).info.beneficios.find((b) => b.id === `poder:${aspirante}`);
+	conferir(card?.grupo?.campo === campo && /^poderes:/.test(card.grupo.lista), `Aspirante a herói: o benefício marcado deveria abrir a escolha do atributo (${JSON.stringify(card?.grupo)})`);
+	conferir(/escolha o atributo/.test(wiz.pendencia(regional) ?? ""), `Aspirante a herói: sem atributo, a pendência deveria pedir o atributo (${wiz.pendencia(regional)})`);
+	wiz.slideout = { campo, lista: card.grupo.lista, titulo: "x", foco: "", filtro: "" };
+	const opcoes = wiz.opcoesSlideout(card.grupo.lista).map((o) => o.valor);
+	conferir(opcoes.length === 6 && opcoes.every((n) => /^Aumento de Atributo \(/.test(n)), `Aspirante a herói: a lista deveria ter os seis Aumentos de Atributo (${opcoes.join(", ")})`);
+
+	// Força: "O - Aumento de Atributo (Força)" na ficha, com o +1 no efeito; o resumo mostra o +1
+	const forAntes = wiz.atributoExibido("for");
+	ConstrutorFicha.DEFAULT_OPTIONS.actions.confirmarSlideout.call(wiz, null, { dataset: { valor: "Aumento de Atributo (Força)" } });
+	conferir(doPlano().includes("O - Aumento de Atributo (Força)") && doPlano().includes(`O - ${aspirante}`), `Aspirante a herói: o plano deveria ter "O - Aumento de Atributo (Força)" (${doPlano().join(", ")})`);
+	conferir(wiz.pendencia(regional) === null, `Aspirante a herói: com o atributo escolhido, sem pendência (${wiz.pendencia(regional)})`);
+	const aumento = poder(dados, "Aumento de Atributo (Força)");
+	conferir(aumento.effects.some((e) => (e.system?.changes ?? e.changes ?? []).some((x) => x.key === "system.atributos.for.value" && Number(x.value) === 1)), "Aumento de Atributo (Força): +1 em Força no efeito");
+	conferir(wiz.atributoExibido("for") === forAntes + 1 && wiz.plano().atributos.for.base + wiz.plano().atributos.for.racial === wiz.atributoFinal("for"), "Aspirante a herói: +1 no resumo, sem somar de novo nos atributos gravados");
+
+	// trocar de classe não apaga o atributo; desmarcar o benefício apaga
+	const base = structuredClone(wiz.estado);
+	wiz.definirCampo("classe", outro(dados.classes, wiz.estado.classe));
+	conferir(wiz.estado.origens.regional.escolhasPoder[aspirante] === "Aumento de Atributo (Força)", "Aspirante a herói: trocar de classe não deveria tirar o atributo");
+	wiz.estado = structuredClone(base);
+	ConstrutorFicha.DEFAULT_OPTIONS.actions.alternar.call(wiz, null, { dataset: { campo: "origens.regional.beneficios", valor: `poder:${aspirante}`, limite: "1" } });
+	conferir(!wiz.estado.origens.regional.escolhasPoder[aspirante] && !doPlano().includes("O - Aumento de Atributo (Força)"), "Aspirante a herói: desmarcar o benefício deveria tirar o Aumento");
+	console.log("  ✓ Aspirante a herói: escolha do atributo, \"O - Aumento de Atributo (Força)\" na ficha, +1 no resumo");
+}
+
 /* ---------- Ajustes de usabilidade: perícias, filtro por tipo, Herança, busca regional, devoção ---------- */
 {
 	console.log("\nAjustes de usabilidade:");

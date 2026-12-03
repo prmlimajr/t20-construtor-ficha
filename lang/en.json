@@ -28,7 +28,11 @@
 			},
 			"aumentoAtributoPatamar": {
 				"Nome": "Homebrew: Attribute Increase per tier",
-				"Dica": "Attribute Increase is no longer offered as a class power. Instead, on reaching a new tier (character levels 5, 11 and 17), the character gains the Attribute Increase power twice, in different attributes, chosen when levelling up."
+				"Dica": "Attribute Increase is no longer offered as a class power. Instead, on reaching a new tier (character levels 5, 11 and 17), the character gains the Attribute Increase power for free (once or twice, set below), chosen when levelling up."
+			},
+			"aumentoAtributoPatamarQtd": {
+				"Nome": "Homebrew: Attribute Increases per tier",
+				"Dica": "How many free Attribute Increases the character gains on reaching a new tier, when the homebrew above is on. With 2, they go to different attributes."
 			},
 			"subirNivel": {
 				"Nome": "Level up",

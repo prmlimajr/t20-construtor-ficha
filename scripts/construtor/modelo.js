@@ -7,7 +7,7 @@
  * dadosNivel e lerPreRequisito (pré-requisitos dos poderes gerais, ver dados-nivel.js).
  */
 import {
-	MODULE_ID, ATRIBUTOS, PONTOS_TOTAIS, ARRANJOS_FIXOS, MODOS_VARIADOS, VALKARIA_INICIAL, converterRolagem, normalizar
+	MODULE_ID, ATRIBUTOS, PONTOS_TOTAIS, ARRANJOS_FIXOS, MODOS_VARIADOS, VALKARIA_INICIAL, NOMES_ATRIBUTOS, converterRolagem, normalizar
 } from "../regras.js";
 import { poder, equipamento, magiaPorNome, fonteDe, poderSelecionavel } from "../dados.js";
 import { poderRacialPermitido } from "../poderes-raciais.js";
@@ -568,6 +568,26 @@ export class ModeloConstrutor {
 
 	atributoFinal(k) {
 		return (this.base(k) ?? 0) + this.racial(k) + this.idadeAtr(k);
+	}
+
+	/**
+	 * +1 vindo de um benefício de origem (Aspirante a Herói: o Aumento de Atributo escolhido). Só para
+	 * exibir o total: na ficha o +1 vem do efeito do próprio poder, então não entra em atributoFinal.
+	 */
+	origemAtr(k) {
+		const nome = `Aumento de Atributo (${NOMES_ATRIBUTOS[k]})`;
+		let soma = 0;
+		for (const o of this.origensAtivas()) {
+			for (const b of o.estado.beneficios) {
+				if (b.startsWith("poder:") && o.estado.escolhasPoder?.[b.slice(6)] === nome) soma++;
+			}
+		}
+		return soma;
+	}
+
+	/** Atributo como fica na ficha pronta (atributoFinal + bônus de origem que vêm por efeito de poder). */
+	atributoExibido(k) {
+		return this.atributoFinal(k) + this.origemAtr(k);
 	}
 
 	/** Perícias treinadas até determinada etapa (exclusive). */
