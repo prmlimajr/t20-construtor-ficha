@@ -319,6 +319,36 @@ function corrigirConcedidos(poderes) {
 	}
 }
 
+/* ---------------- Efeitos refeitos ---------------- */
+
+/** Efeito "ao usar" no formato do sistema (opção na janela de ataque, como o do Duelo). */
+const efeitoAoAtacar = (nome, img, changes, descricao) => ({
+	name: nome, img, type: "base", transfer: false, disabled: true,
+	system: {
+		changes: changes.map(([key, value]) => ({ key, value, type: "add", phase: "initial", priority: null })),
+		onuse: true,
+		abilityUse: { description: descricao, automatic: false, aumenta: false, custo: null, names: [], types: ["attack"] }
+	}
+});
+
+/**
+ * Poderes do suplemento cujos efeitos o construtor refaz ao gravá-los na ficha (nome normalizado → efeitos).
+ * - Das Trevas (Cavaleiro do Corvo): o efeito do compêndio está no formato da v13; o "ao usar" ficou em
+ *   flags.tormenta20.onuse, que o sistema não lê mais, e chega como efeito comum desativado (não faz nada).
+ */
+const EFEITOS_REFEITOS = new Map([
+	[normalizar("Das Trevas"), (img) => [efeitoAoAtacar("Das Trevas", img, [["ataque", 2], ["dano", 2]],
+		"Alvo do seu Duelo, desprevenido ou flanqueado por você: os bônus do Duelo aumentam em +2.")]]
+]);
+
+/** Troca os efeitos de um poder do suplemento listado em EFEITOS_REFEITOS (dados do item a criar). */
+export function refazerEfeitosSuplemento(data, doc) {
+	if (!String(doc?.uuid ?? "").startsWith(`Compendium.${SUPLEMENTO_ID}.`)) return data;
+	const efeitos = EFEITOS_REFEITOS.get(normalizar(data?.name));
+	if (efeitos) data.effects = efeitos(data.img);
+	return data;
+}
+
 /**
  * Distribui os poderes concedidos do suplemento: os de deuses maiores entram na lista do deus
  * (inclusive os de vários deuses, "Lena, Thyatis"); os do Guia de Deuses Menores viram deuses

@@ -3,6 +3,7 @@
  */
 import { MODULE_ID, ATRIBUTOS } from "./regras.js";
 import { equipamento } from "./dados.js";
+import { refazerEfeitosSuplemento } from "./suplementos.js";
 
 export function doCompendio(doc) {
 	// poder que o suplemento não traz, definido pelo construtor (dados.js → PODERES_DO_CONSTRUTOR)
@@ -13,7 +14,8 @@ export function doCompendio(doc) {
 		if (doc.type === "race") system.grants = [];
 		return { name: doc.name, type: doc.type, img: doc.img, system, effects: foundry.utils.deepClone(doc.effects ?? []) };
 	}
-	return game.items.fromCompendium(doc);
+	// poderes do suplemento com efeitos refeitos pelo construtor (ex.: Das Trevas)
+	return refazerEfeitosSuplemento(game.items.fromCompendium(doc), doc);
 }
 
 /** Resolve um item pelo nome no compêndio de equipamentos; se não existir, cria um item simples. */

@@ -101,6 +101,37 @@ function envolverRacaDoSistema() {
 	};
 }
 
+/* ---------------- Atributo do ataque trocado por efeito (Gladiomancia) ---------------- */
+
+/**
+ * Em armas leves ou ágeis com o atributo do ataque em "Padrão", o sistema troca o atributo da perícia
+ * por Destreza quando há Acuidade (ou a regra de armas leves) e Des > For — mesmo que um efeito tenha
+ * trocado o atributo da perícia (Gladiomancia: Luta com Inteligência). Quando a perícia usa um atributo
+ * que não é For nem Des, o ataque fica com o melhor entre esse atributo e o que o sistema escolheu.
+ */
+function envolverAtaqueDoSistema() {
+	const proto = CONFIG.Item.documentClass?.prototype;
+	if (!proto || typeof proto.getAttackToHit !== "function") {
+		console.warn(`${MODULE_ID} | getAttackToHit não encontrado — o ataque não considera atributos trocados por efeitos (Gladiomancia).`);
+		return;
+	}
+	const original = proto.getAttackToHit;
+	proto.getAttackToHit = function (...args) {
+		const resultado = original.apply(this, args);
+		try {
+			const roll = this.system?.rolls?.find((r) => r.type === "ataque");
+			const [pericia, atributoDaArma] = roll?.parts?.[1] ?? [];
+			const skill = this.actor?.system?.pericias?.[pericia];
+			if (resultado?.rollData && skill && !atributoDaArma && !["for", "des"].includes(skill.atributo)) {
+				resultado.rollData.skill = Math.max(Number(resultado.rollData.skill) || 0, Number(skill.value) || 0);
+			}
+		} catch (err) {
+			console.warn(`${MODULE_ID} | ajuste do atributo do ataque falhou:`, err);
+		}
+		return resultado;
+	};
+}
+
 /* ---------------- Hooks ---------------- */
 
 Hooks.once("init", () => {
@@ -128,6 +159,7 @@ Hooks.once("ready", () => {
 
 Hooks.once("setup", () => {
 	envolverRacaDoSistema();
+	envolverAtaqueDoSistema();
 	game.modules.get(MODULE_ID).api = { abrir: abrirConstrutor, criarPersonagem, subirNivel: abrirSubirNivel };
 });
 

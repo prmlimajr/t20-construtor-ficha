@@ -684,6 +684,19 @@ const PODERES_DO_CONSTRUTOR = [
 	distincao("Senhor das Chamas", "SenhorDasChamas", "Obliterar", "<p><em>A chama mais intensa pode queimar absolutamente qualquer coisa.</em></p><p>Quando causa dano de fogo, você pode gastar PM para aumentar esse dano. Cada PM gasto aumenta o dano em um dado extra do mesmo tipo, limitado pela quantidade de poderes da distinção que possui. Você também pode gastar +1 PM para ignorar redução de fogo e +3 PM para ignorar imunidade a fogo. <em>Pré-requisitos:</em> Labaredas.</p>", {
 		img: "icons/magic/fire/beam-strike-whip-red.webp"
 	}),
+	// Cavaleiro do Corvo (Heróis de Arton): a distinção vem do suplemento, mas o compêndio não traz esta postura.
+	// Os poderes da distinção no suplemento têm a rolltag "Corvo" (a marca não): @Corvo conta os poderes,
+	// então "cada dois outros poderes" = floor((@Corvo - 1) / 2).
+	distincao("Cavaleiro do Corvo", "Corvo", "Postura de Combate: Tomada Furtiva", "<p><em>Cavaleiros do Corvo aprendem a se mover em silêncio, enquanto avançam pelas linhas inimigas.</em></p><p>Você pode realizar a ação mirar como ação livre, não sofre penalidade em testes de Furtividade por se mover ao seu deslocamento normal e recebe +2 em testes de ataque e rolagens de dano com ataques à distância. Esse bônus aumenta em +1 para cada dois outros poderes da distinção. <em>Pré-requisitos:</em> treinado em Pontaria, Reconhecimento e Infiltração.</p><p><strong>Posturas de Combate.</strong> Assumir uma postura gasta uma ação de movimento e 2 PM. Os efeitos de uma postura duram até o final da cena, a menos que sua descrição diga o contrário. Você só pode manter uma postura por vez.</p><p><em>Construtor:</em> ao assumir a postura, aplique o efeito: +2 (mais 1 a cada dois outros poderes da distinção) em ataques e dano à distância. Mirar como ação livre e Furtividade sem penalidade ao se mover ficam por conta do jogador.</p>", {
+		requerSuplemento: true,
+		img: "systems/tormenta20/icons/classes/cavaleiro.webp",
+		ativacao: ativacao("move", 2),
+		duracao: NA_CENA,
+		efeitos: (img) => [efeitoAplicavel("Postura de Combate: Tomada Furtiva", img, [
+			["system.modificadores.ataque.ad", "2 + floor((@Corvo - 1) / 2)"],
+			["system.modificadores.dano.ad", "2 + floor((@Corvo - 1) / 2)"]
+		])]
+	}),
 	// Recebido por quem segue uma alternativa sem deus (Devoto do Panteão, Druida de Arton, Paladino do Bem).
 	// Substitui o poder geral homônimo do suplemento, que apareceria nas listas de poder geral.
 	{
@@ -1341,7 +1354,7 @@ const PODERES_DO_CONSTRUTOR = [
 		efeitos: (img) => [efeitoAplicavel("Gladiomancia", img, [
 			["system.attributes.defesa.atributo", "int", "override"],
 			["system.pericias.luta.atributo", "int", "override"],
-			["system.modificadores.dano.cac", "min(@int, @nivel)"]
+			["system.modificadores.dano.cac", "(min(@int, @nivel))"]
 		])],
 		descricao: "<p>Você pode gastar uma ação de movimento e 2 PM para evocar palavras de poder mágico e imbuir essência arcana em uma arma corpo a corpo leve ou ágil que esteja empunhando. Enquanto empunhar esta arma ou até o fim da cena (o que acontecer primeiro), você pode somar sua Inteligência em vez de Destreza na Defesa. Além disso, você usa Inteligência em testes de Luta, em vez de Força, e pode somar sua Inteligência em rolagens de dano usando esta arma (limitado pelo seu nível).</p>"
 	},
