@@ -26,7 +26,7 @@ const TELAS = [...MODULOS_PASSOS, cartoes, slideout, loja, arrastar].map((m) => 
 const estaticos = (Tela) => Object.getOwnPropertyNames(Tela).filter((n) => typeof Tela[n] === "function" && !["length", "name", "prototype"].includes(n));
 
 export const TEMPLATES_PASSOS = [
-	"raca", "atributos", "classe", "magias", "pericias", "origem", "devocao", "complicacoes", "idade", "equipamento", "dinheiro", "revisao"
+	"raca", "atributos", "classe", "magias", "pericias", "origem", "devocao", "complicacoes", "idade", "objetivo", "equipamento", "dinheiro", "revisao"
 ].map((p) => `${TPL}/passos/${p}.hbs`).concat(`${TPL}/partes/poder.hbs`, `${TPL}/partes/abrir.hbs`, `${TPL}/partes/aprimoramentos.hbs`, `${TPL}/partes/escolha-racial.hbs`, `${TPL}/partes/poder-escolha.hbs`, `${TPL}/partes/venda.hbs`, `${TPL}/partes/poder-selecionavel.hbs`);
 
 function estadoInicial(actor) {
@@ -80,6 +80,8 @@ function estadoInicial(actor) {
 		complicacaoPoder: "",
 		/** Idades Variadas (regra opcional): faixa etária, idade em anos, complicações de idade e o poder geral do adulto. */
 		idade: { faixa: "jovem", anos: "", complicacoes: [], poderGeral: "" },
+		/** Objetivo heroico (regra opcional): tipo (objetivos.js; "" = nenhum) e o texto do jogador. */
+		objetivo: { tipo: "", detalhe: "" },
 		equip: { arma: "", armaMarcial: "", armadura: "" },
 		dinheiro: null,
 		compras: {},
@@ -315,7 +317,7 @@ export class ConstrutorFicha extends HandlebarsApplicationMixin(ApplicationV2) {
 			});
 			for (const link of card.querySelectorAll(".cf-descricao a")) link.addEventListener("click", (ev) => ev.stopPropagation());
 		}
-		for (const el of this.element.querySelectorAll("input[data-campo], select[data-campo]")) {
+		for (const el of this.element.querySelectorAll("input[data-campo], select[data-campo], textarea[data-campo]")) {
 			el.addEventListener("change", (ev) => this.#aoAlterarCampo(ev.currentTarget));
 		}
 	}
@@ -348,6 +350,7 @@ export class ConstrutorFicha extends HandlebarsApplicationMixin(ApplicationV2) {
 		if (origens.length) linhas.push(["Origem", origens.join(" / ")]);
 		if (this.textoDivindade) linhas.push(["Divindade", this.textoDivindade]);
 		if (this.faixaIdade) linhas.push(["Idade", this.faixaIdade.nome + (Number(e.idade?.anos) > 0 ? ` (${Number(e.idade.anos)} anos)` : "")]);
+		if (this.objetivoHeroico) linhas.push(["Objetivo", this.objetivoHeroico.nome]);
 		if (e.dinheiro !== null) linhas.push(["Tibares", ConstrutorFicha.formatarTibares(this.saldo)]);
 		const atributos = e.atrModo
 			? ATRIBUTOS.map((k) => ({ sigla: k.toUpperCase(), valor: sinal(this.atributoExibido(k)) }))

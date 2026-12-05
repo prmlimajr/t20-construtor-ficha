@@ -93,6 +93,10 @@
 			"idadesVariadas": {
 				"Nome": "Use Variable Ages",
 				"Dica": "Adds the Age step (after Complications), with Tormenta20's Variable Ages rules: age brackets from child to venerable, ages adjusted by race, attribute modifiers, origin effects, bracket powers and age complications. On the sheet, bracket powers get the “I - ” prefix and age complications “C - ”."
+			},
+			"objetivosHeroicos": {
+				"Nome": "Use Heroic Goals",
+				"Dica": "Adds the Heroic Goal step (after Age), with Tormenta20's optional rule: the player may pick a goal type (challenge, discovery, leadership, work, wealth, salvation or revenge) and describe it. On the sheet, the goal becomes a power with the “OH - ” prefix and an automated benefit: temporary MP roll (challenge and work), bonuses to tick in the test, attack or ability dialog (discovery, leadership, work, wealth and revenge) and +2 Defense until the end of the scene (salvation)."
 			}
 		},
 		"SuplementoInativo": "Character Builder: \"Use Suplementos de Arton\" is enabled, but the Suplementos de Arton module is not active. Only the core book is used."

@@ -46,7 +46,8 @@ class RollData { constructor(o) { Object.assign(this, structuredClone(o)); } }
  * (system com as rolagens como RollData), refeitos a cada update, como no Foundry.
  */
 function novoItem(data) {
-	const fonteItem = structuredClone({ flags: {}, effects: [], ...data });
+	// como no Foundry: sort é sempre um número (0 por padrão)
+	const fonteItem = structuredClone({ flags: {}, effects: [], sort: 0, ...data });
 	// como no Foundry: todo efeito tem id e "origin" (null por padrão)
 	fonteItem.effects = (fonteItem.effects ?? []).map((e, i) => ({ _id: e._id ?? `e${i}`, origin: null, ...e }));
 	const id = `i${proximoId++}`;
@@ -55,7 +56,7 @@ function novoItem(data) {
 		uuid: `Actor.teste.Item.${id}`,
 		toObject: () => structuredClone(fonteItem),
 		preparar() {
-			Object.assign(item, structuredClone({ name: fonteItem.name, type: fonteItem.type, flags: fonteItem.flags }));
+			Object.assign(item, structuredClone({ name: fonteItem.name, type: fonteItem.type, sort: fonteItem.sort, flags: fonteItem.flags }));
 			item.system = structuredClone(fonteItem.system ?? {});
 			if (Array.isArray(item.system.rolls)) item.system.rolls = item.system.rolls.map((r) => new RollData(r));
 			item.effects = fonteItem.effects.map((e) => ({ ...structuredClone(e), id: e._id }));
@@ -390,6 +391,11 @@ async function subirClasse(nomeClasse, variacao = {}) {
 
 	// conferências do estado final
 	const poderesFicha = ator.items.filter((i) => i.type === "poder");
+	// ordem da ficha (sort): poderes com prefixo de nível em ordem crescente do número ("1 - ", "2 - ", …)
+	const niveisNaOrdem = [...poderesFicha].sort((a, b) => (a.sort ?? 0) - (b.sort ?? 0))
+		.map((p) => Number(/^(\d+) - /.exec(p.name)?.[1])).filter((x) => x >= 1);
+	conferir(niveisNaOrdem.every((x, i) => i === 0 || niveisNaOrdem[i - 1] <= x),
+		`${nomeClasse}: poderes fora da ordem de nível na ficha: ${niveisNaOrdem.join(",")}`);
 	const contagem = new Map();
 	for (const p of poderesFicha) contagem.set(nomeBase(p.name), (contagem.get(nomeBase(p.name)) ?? 0) + 1);
 	for (const [nome, qtd] of contagem) {

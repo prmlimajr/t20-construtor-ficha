@@ -1,0 +1,42 @@
+<div class="cf-duas cf-objetivo">
+	<div class="cf-lista">
+		<p class="cf-nota"><i class="fa-solid fa-circle-info"></i> Regra opcional (Tormenta20, cap. 4). Escolher um objetivo heroico é opcional: você pode avançar sem escolher nenhum.
+			{{#if escolhidoNome}}Escolhido: <strong>{{escolhidoNome}}</strong>.{{/if}}</p>
+		<div class="cf-cards cf-cards-coluna">
+			{{#each cards}}
+			<button type="button" class="cf-card {{#if selecionado}}selecionado{{/if}} {{#if foco}}foco{{/if}}" data-action="focarObjetivo" data-valor="{{id}}">
+				<span class="cf-card-texto">
+					<span class="cf-card-nome">{{nome}}{{#if selecionado}} <i class="fa-solid fa-circle-check"></i>{{/if}}</span>
+					<span class="cf-card-sub">{{resumo}}</span>
+				</span>
+			</button>
+			{{/each}}
+		</div>
+	</div>
+
+	<aside class="cf-info">
+		{{#if info}}
+		<h3>{{info.nome}}</h3>
+		<button type="button" class="cf-primario cf-escolher" data-action="escolherObjetivo" data-valor="{{info.id}}">
+			{{#if info.escolhido}}<i class="fa-solid fa-xmark"></i> Desistir deste objetivo{{else}}<i class="fa-solid fa-check"></i> Escolher este objetivo{{/if}}
+		</button>
+		{{#if info.outroEscolhido}}<p class="cf-nota">Escolher este substitui <strong>{{info.outroEscolhido}}</strong> (o texto que você escreveu é mantido).</p>{{/if}}
+
+		{{#if info.escolhido}}
+		<label class="cf-campo cf-campo-texto">
+			<span>{{#if info.semDetalhe}}<i class="fa-solid fa-circle-exclamation"></i>{{else}}<i class="fa-solid fa-circle-check"></i>{{/if}} Seu objetivo</span>
+			<textarea data-campo="objetivo.detalhe" rows="3" placeholder="Grandioso e específico. Ex.: tornar-me o Alto Comandante da Ordem da Luz.">{{info.detalhe}}</textarea>
+		</label>
+		{{/if}}
+
+		<p><em>{{info.descricao}}</em></p>
+		<p><strong>Benefício.</strong> {{info.beneficio}}</p>
+		<p><strong>Penalidade.</strong> {{info.penalidade}}</p>
+		<p><strong>Conclusão.</strong> {{info.conclusao}}</p>
+		<p class="cf-nota"><i class="fa-solid fa-wand-magic-sparkles"></i> Na ficha: poder “OH - Objetivo Heroico: {{info.nome}}”; {{info.automacao}}</p>
+		<p class="cf-nota">O benefício vale no início de uma cena diretamente ligada ao objetivo (uma vez por aventura). Se ao fim de uma cena você estiver mais longe do objetivo, sofre a penalidade até o fim da aventura.</p>
+		{{else}}
+		<p class="cf-vazio">Clique em um tipo de objetivo para ver os detalhes. Todo objetivo heroico deve ser grandioso e específico; o mestre tem a palavra final.</p>
+		{{/if}}
+	</aside>
+</div>

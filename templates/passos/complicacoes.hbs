@@ -1,12 +1,14 @@
 <div class="cf-duas">
-	<div class="cf-lista">
+	<div class="cf-lista cf-lista-filtravel">
+		<input type="search" class="cf-filtro cf-filtro-lista" data-filtro="complicacao" placeholder="Buscar complicação…" value="{{filtro}}" aria-label="Buscar complicação pelo nome ou pelo texto">
 		<p class="cf-nota"><i class="fa-solid fa-circle-info"></i> Opcional (Heróis de Arton): escolha no máximo uma complicação; em troca, você recebe um poder geral.
 			{{#if escolhidaNome}}Escolhida: <strong>{{escolhidaNome}}</strong>.{{/if}}</p>
 		{{#each grupos}}
+		<section class="cf-grupo">
 		<h4>{{titulo}} <small>({{cards.length}})</small></h4>
 		<div class="cf-cards cf-cards-coluna">
 			{{#each cards}}
-			<button type="button" class="cf-card {{#if selecionado}}selecionado{{/if}} {{#if foco}}foco{{/if}}" data-action="focarComplicacao" data-valor="{{uuid}}">
+			<button type="button" class="cf-card {{#if selecionado}}selecionado{{/if}} {{#if foco}}foco{{/if}}" data-action="focarComplicacao" data-valor="{{uuid}}" data-busca="{{busca}}">
 				{{#if img}}<img src="{{img}}" alt="">{{/if}}
 				<span class="cf-card-texto">
 					<span class="cf-card-nome">{{nome}}{{#if selecionado}} <i class="fa-solid fa-circle-check"></i>{{/if}}</span>
@@ -15,7 +17,9 @@
 			</button>
 			{{/each}}
 		</div>
+		</section>
 		{{/each}}
+		<p class="cf-vazio cf-sem-resultado" hidden>Nenhuma complicação encontrada.</p>
 	</div>
 
 	<aside class="cf-info">

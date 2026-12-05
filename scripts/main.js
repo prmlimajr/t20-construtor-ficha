@@ -36,6 +36,7 @@ function registrarConfiguracoes() {
 	s("atributosClassicaEmOrdem", { type: Boolean, default: false });
 	s("complicacoes", { type: Boolean, default: false });
 	s("idadesVariadas", { type: Boolean, default: false });
+	s("objetivosHeroicos", { type: Boolean, default: false });
 	s("origemDupla", { type: Boolean, default: false });
 	s("subirNivel", { type: Boolean, default: true });
 	s("aumentoAtributoPatamar", { type: Boolean, default: false });

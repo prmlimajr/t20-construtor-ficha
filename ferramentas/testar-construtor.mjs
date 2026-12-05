@@ -649,6 +649,88 @@ for (const c of CENARIOS) {
 		}
 	}
 }
+/* ---------- Objetivos heroicos (regra opcional): passo opcional, poder "OH - " e automação ---------- */
+{
+	const { OBJETIVOS, poderObjetivo, nomesPericiasDoSistema } = await import("../scripts/objetivos.js");
+	const c = CENARIOS[0];
+	// regra desligada: o passo não aparece
+	{
+		const dados = await dadosCom(c.config);
+		const wiz = new ConstrutorFicha(ator("Sem objetivo"));
+		await wiz._prepareContext();
+		conferir(!wiz.passos().some((p) => p.id === "objetivo"), "Objetivo heroico: com a regra desligada, o passo não deveria aparecer");
+	}
+	const dados = await dadosCom({ ...c.config, objetivosHeroicos: true });
+	const wiz = new ConstrutorFicha(ator("Objetivo"));
+	await wiz._prepareContext();
+	wiz.estado = mergeObject(wiz.estado, c.estado(dados));
+	wiz.estado = mergeObject(wiz.estado, c.depois(dados, wiz));
+	const ids = wiz.passos().map((p) => p.id);
+	const i = ids.indexOf("objetivo");
+	conferir(i > 0 && ids[i + 1] === "equipamento", `Objetivo heroico: o passo deveria vir antes de Equipamento (${ids.join(", ")})`);
+	const passoObj = wiz.passos()[i];
+	const doGrupo = () => wiz.plano().gruposPoderes.find((g) => g.prefixo === "OH")?.poderes ?? [];
+	conferir(wiz.pendencia(passoObj) === null && !doGrupo().length, "Objetivo heroico: sem objetivo escolhido, sem pendência e nada na ficha (é opcional)");
+
+	// a tela monta, com os sete tipos
+	wiz.indice = i;
+	wiz.estado.alcancado = wiz.passos().length;
+	const ctx = await wiz._prepareContext();
+	conferir(!!ctx?.passo && (await wiz.ctxObjetivo()).cards.length === 7, "Objetivo heroico: a tela deveria montar e listar os 7 tipos");
+
+	// escolher pelo botão: pede o texto; com o texto, sem pendência
+	ConstrutorFicha.DEFAULT_OPTIONS.actions.escolherObjetivo.call(wiz, null, { dataset: { valor: "salvacao" } });
+	conferir(wiz.estado.objetivo.tipo === "salvacao", "Objetivo heroico: o botão não escolheu o tipo");
+	conferir(/Descreva/.test(wiz.pendencia(passoObj) ?? ""), `Objetivo heroico: sem o texto, deveria pedir a descrição (${wiz.pendencia(passoObj)})`);
+	const tela = await wiz.ctxObjetivo();
+	conferir(tela.info?.escolhido && tela.info.semDetalhe, "Objetivo heroico: o painel deveria mostrar o campo de texto do objetivo escolhido");
+	wiz.definirCampo("objetivo.detalhe", "Libertar meu irmão da Fortaleza <Hardof>");
+	conferir(wiz.pendencia(passoObj) === null, `Objetivo heroico: com o texto, sem pendência (${wiz.pendencia(passoObj)})`);
+
+	// gravação: o poder "OH - " com o texto (escapado), depois dos poderes de classe, e o efeito de cena
+	const criados = [];
+	const atorFicha = {
+		...ator("Objetivo"), system: { detalhes: {}, attributes: {} },
+		update: async () => {}, setFlag: async () => {}, unsetFlag: async () => {},
+		createEmbeddedDocuments: async (tipo, lista) => { criados.push(...lista); return lista.map((d) => ({ ...d, update: async () => {} })); }
+	};
+	await aplicarNaFicha(atorFicha, wiz.plano(), dados);
+	const oh = criados.find((x) => x.name?.startsWith("OH - "));
+	conferir(oh?.name === "OH - Objetivo Heroico: Salvação", `Objetivo heroico: nome na ficha (${oh?.name})`);
+	conferir(oh?.system?.description?.value?.includes("Fortaleza &lt;Hardof&gt;"), "Objetivo heroico: o texto do jogador (escapado) deveria estar na descrição");
+	const menorNivel = Math.min(...criados.filter((x) => /^\d{1,2} - /.test(x.name ?? "")).map((x) => x.sort ?? 0));
+	const maiorOutros = Math.max(...criados.filter((x) => /^[A-Z] - /.test(x.name ?? "") && x.type === "poder").map((x) => x.sort ?? 0));
+	conferir(oh?.sort < menorNivel && oh?.sort > maiorOutros, `Objetivo heroico: o poder deveria vir depois dos outros grupos e antes dos de nível (${maiorOutros} < ${oh?.sort} < ${menorNivel})`);
+	const ef = oh?.effects?.[0];
+	conferir(ef && !ef.transfer && !ef.system.onuse && ef.duration?.expiry === "sceneEnd"
+		&& ef.system.changes.some((ch) => ch.key === "system.attributes.defesa.bonus" && ch.value === 2), "Objetivo heroico: Salvação deveria ter um efeito aplicável de +2 na Defesa até o fim da cena");
+
+	// automação de cada tipo
+	const pericias = nomesPericiasDoSistema();
+	conferir(pericias.int.includes("Misticismo") && pericias.car.includes("Diplomacia") && pericias.resistencias.join() === "Fortitude,Reflexos,Vontade",
+		`Objetivo heroico: nomes das perícias do sistema (${JSON.stringify(pericias)})`);
+	const auto = Object.fromEntries(OBJETIVOS.map((o) => [o.id, poderObjetivo(o.id, "x", pericias)]));
+	const aoUsar = (p) => p.effects.filter((e) => e.system.onuse);
+	conferir(auto.desafio.system.rolls[0]?.parts[0]?.join() === "2d4,curatpm," && !auto.desafio.effects.length, "Objetivo heroico: Desafio rola 2d4 PM temporários");
+	for (const [id, nomes] of [["descoberta", pericias.int], ["lideranca", pericias.car]]) {
+		const [skill, ability] = aoUsar(auto[id]);
+		conferir(skill?.system.abilityUse.types.join() === "skill" && skill.system.abilityUse.names.join() === nomes.join() && skill.system.changes[0].key === "roll"
+			&& ability?.system.abilityUse.types.join() === "ability" && !ability.system.abilityUse.names.length, `Objetivo heroico: ${id} deveria ter +2 em perícias e testes do atributo`);
+	}
+	const [obra] = aoUsar(auto.obra);
+	conferir(obra?.system.abilityUse.names.join() === "Fortitude,Reflexos,Vontade" && auto.obra.system.rolls[0]?.parts[0][0] === "1d4", "Objetivo heroico: Obra dá +2 em resistências e rola 1d4 PM temporários");
+	const [riqueza] = aoUsar(auto.riqueza);
+	conferir(riqueza?.system.abilityUse.custo === -1 && riqueza.system.abilityUse.types.join() === "power,spell", "Objetivo heroico: Riqueza reduz –1 PM ao usar poderes e magias");
+	const [vinganca] = aoUsar(auto.vinganca);
+	conferir(vinganca?.system.abilityUse.types.join() === "attack" && vinganca.system.changes[0].key === "dano" && vinganca.system.changes[0].value === 5, "Objetivo heroico: Vingança dá +5 no dano ao atacar");
+	conferir(OBJETIVOS.every((o) => auto[o.id].effects.every((e) => !e.system.onuse || (e.disabled && !e.transfer))), "Objetivo heroico: efeitos ao usar ficam desativados e não transferidos (o jogador marca no teste)");
+
+	// desistir: nada vai para a ficha
+	ConstrutorFicha.DEFAULT_OPTIONS.actions.escolherObjetivo.call(wiz, null, { dataset: { valor: "salvacao" } });
+	conferir(wiz.estado.objetivo.tipo === "" && !doGrupo().length && wiz.pendencia(passoObj) === null, "Objetivo heroico: desistir tira o poder e a pendência");
+	console.log("  ✓ Objetivo heroico: passo opcional, poder “OH - ” com o texto do jogador e a automação dos sete tipos");
+}
+
 /* ---------- Futura Lenda (Atlas de Arton): o benefício manda escolher um poder de classe ---------- */
 if (sup) {
 	const c = CENARIOS.find((x) => x.nome.includes("Futura Lenda"));

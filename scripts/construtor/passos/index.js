@@ -14,10 +14,11 @@ import * as origem from "./origem.js";
 import * as devocao from "./devocao.js";
 import * as complicacoes from "./complicacoes.js";
 import * as idade from "./idade.js";
+import * as objetivo from "./objetivo.js";
 import * as equipamento from "./equipamento.js";
 import * as dinheiro from "./dinheiro.js";
 import * as revisao from "./revisao.js";
 
-export const MODULOS_PASSOS = [raca, atributos, classe, magias, pericias, origem, devocao, complicacoes, idade, equipamento, dinheiro, revisao];
+export const MODULOS_PASSOS = [raca, atributos, classe, magias, pericias, origem, devocao, complicacoes, idade, objetivo, equipamento, dinheiro, revisao];
 export const PASSOS = MODULOS_PASSOS.map((m) => m.passo);
 export const PASSO_POR_ID = Object.fromEntries(PASSOS.map((p) => [p.id, p]));

@@ -157,7 +157,7 @@ export async function aplicarNaFicha(actor, plano, dados) {
 		grupo.poderes.forEach((p, i) => {
 			const data = doCompendio(p);
 			data.name = `${grupo.prefixo} - ${p.name}`;
-			data.sort = (g + 1) * 100000 + i * 100;
+			data.sort = (grupo.sort ?? (g + 1) * 100000) + i * 100;
 			const ajuste = plano.ajustesRaciais?.[p.uuid];
 			if (ajuste) ajustarPoderRacial(data, ajuste);
 			if (grupo.raciais) daRaca.push(itens.length);

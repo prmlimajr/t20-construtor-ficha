@@ -10,6 +10,32 @@ import { nomeBase } from "./ficha-atual.js";
 const SORT_CLASSE = 600000;
 const CAMPO_DESCRICAO = "system.description.value";
 
+/**
+ * Ordena os poderes com prefixo de nível ("2 - Ataque Especial") pelo número do prefixo: os de 1º nível,
+ * depois os de 2º, e assim por diante. No mesmo nível, mantém a ordem atual. Corrige também fichas com
+ * poderes gravados fora de ordem (versões antigas do construtor, itens acrescentados à mão).
+ * A ordem anterior dos itens que já estavam na ficha vai para `alteracoes` (para o desfazer); os itens
+ * criados neste nível (`novos`) são apagados no desfazer e não precisam do registro.
+ */
+async function ordenarPoderesPorNivel(actor, alteracoes, novos) {
+	const comNivel = actor.items
+		.filter((i) => i.type === "poder")
+		.map((i) => ({ item: i, nivel: Number(/^(\d+)\s*-\s/.exec(i.name)?.[1]) }))
+		.filter((x) => x.nivel >= 1);
+	comNivel.sort((a, b) => a.nivel - b.nivel || (a.item.sort || 0) - (b.item.sort || 0));
+	const porNivel = new Map();
+	const updates = [];
+	for (const { item, nivel } of comNivel) {
+		const k = porNivel.get(nivel) ?? 0;
+		porNivel.set(nivel, k + 1);
+		const sort = SORT_CLASSE + nivel * 1000 + k * 10;
+		if (item.sort === sort) continue;
+		if (!novos.has(item.id)) alteracoes.push({ id: item.id, caminho: "sort", antes: item.sort ?? 0 });
+		updates.push({ _id: item.id, sort });
+	}
+	if (updates.length) await actor.updateEmbeddedDocuments("Item", updates);
+}
+
 const escapar = (t) => foundry.utils.escapeHTML?.(t) ?? t;
 
 /** Descrição com uma linha "Escolha (Nº nível): …" no topo. */
@@ -190,6 +216,7 @@ export async function aplicarNivel(actor, plano) {
 	}
 	const criados = itens.length ? await actor.createEmbeddedDocuments("Item", itens) : [];
 	if (atualizacoes.size) await actor.updateEmbeddedDocuments("Item", [...atualizacoes.values()]);
+	await ordenarPoderesPorNivel(actor, alteracoes, new Set(criados.map((c) => c.id)));
 	for (const chave of comRolagemAtualizada) {
 		// itens novos são apagados no desfazer: não precisam do registro
 		if (typeof chave === "number") await origemNoProprioItem(criados[chave]);

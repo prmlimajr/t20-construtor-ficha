@@ -93,6 +93,10 @@
 			"idadesVariadas": {
 				"Nome": "Usar Idades Variadas",
 				"Dica": "Acrescenta a etapa Idade (após Complicações), com as regras de Idades Variadas do Tormenta20: faixas etárias de criança a ancião, com idades ajustadas pela raça, modificadores de atributo, efeitos na origem, poderes da faixa e complicações de idade. Na ficha, os poderes da faixa recebem o prefixo “I - ” e as complicações de idade, “C - ”."
+			},
+			"objetivosHeroicos": {
+				"Nome": "Usar Objetivos Heroicos",
+				"Dica": "Acrescenta a etapa Objetivo Heroico (após Idade), com a regra opcional do Tormenta20: o jogador pode escolher um tipo de objetivo (desafio, descoberta, liderança, obra, riqueza, salvação ou vingança) e descrevê-lo. Na ficha, o objetivo vira um poder com o prefixo “OH - ”, com o benefício automatizado: rolagem de PM temporários (desafio e obra), bônus para marcar na janela do teste, do ataque ou da habilidade (descoberta, liderança, obra, riqueza e vingança) e +2 na Defesa até o fim da cena (salvação)."
 			}
 		},
 		"SuplementoInativo": "Construtor de Ficha: a opção \"Usar Suplementos de Arton\" está ligada, mas o módulo Suplementos de Arton não está ativo. O construtor usa só o livro básico."

@@ -1013,6 +1013,9 @@
 .t20-construtor .cf-idade .cf-escolha-racial .cf-abrir { margin-bottom: 8px; }
 .t20-construtor .cf-idade .cf-card-nome small { font-weight: normal; opacity: 0.8; }
 .t20-construtor .cf-idade .cf-info .cf-campo input { width: 100%; }
+/* Objetivo heroico: texto do jogador */
+.t20-construtor .cf-objetivo .cf-campo-texto { flex-direction: column; align-items: stretch; gap: 4px; }
+.t20-construtor .cf-objetivo .cf-campo-texto textarea { width: 100%; min-height: 4.5em; resize: vertical; font: inherit; }
 
 /* ---------- Subir de nível ---------- */
 .t20cf-nivel .cf-principal { height: 100%; }

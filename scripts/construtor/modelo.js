@@ -20,6 +20,7 @@ import { circuloMagia, rotuloPericia, ordenarPericias } from "./comum.js";
 import { PASSOS, PASSO_POR_ID } from "./passos/index.js";
 import { escolhaDoPoder, poderDuasVezes } from "./passos/origem.js";
 import { INVALIDACOES, AJUSTES, casa } from "./cascata.js";
+import { OBJETIVO_POR_ID, PREFIXO_OBJETIVO, poderObjetivo, nomesPericiasDoSistema } from "../objetivos.js";
 
 /** Categorias de tamanho, da menor para a maior (system.tracos.tamanho). */
 const TAMANHOS = ["min", "peq", "med", "gra", "eno", "col"];
@@ -132,6 +133,20 @@ export class ModeloConstrutor {
 		} catch (err) {
 			return false;
 		}
+	}
+
+	/** Regra opcional "Objetivos Heroicos" (Tormenta20, cap. 4). */
+	get usarObjetivos() {
+		try {
+			return !!game.settings.get(MODULE_ID, "objetivosHeroicos");
+		} catch (err) {
+			return false;
+		}
+	}
+
+	/** Objetivo heroico escolhido (definição de objetivos.js) ou null (regra desligada ou nenhum escolhido). */
+	get objetivoHeroico() {
+		return this.usarObjetivos ? OBJETIVO_POR_ID[this.estado.objetivo?.tipo] ?? null : null;
 	}
 
 	/** Regra opcional "Usar Idades Variadas" (Tormenta20, cap. 4). */
@@ -1035,15 +1050,21 @@ export class ModeloConstrutor {
 			}
 		}
 
-		// Ordem na ficha (campo "sort"): raciais, origem, concedidos, complicação e, sempre por último,
-		// os de classe de 1º nível ("1 - ")
+		// Objetivo heroico (regra opcional): poder montado pelo construtor, com o texto do jogador
+		const objetivo = this.objetivoHeroico;
+		const poderesObjetivo = objetivo ? [poderObjetivo(objetivo.id, e.objetivo?.detalhe, nomesPericiasDoSistema())].filter(Boolean) : [];
+
+		// Ordem na ficha (campo "sort", base de cada grupo): raciais, origem, concedidos, complicação, idade,
+		// objetivo heroico ("OH - ") e, sempre por último, os de nível ("1 - ", em 600000: a subida de nível
+		// põe os níveis seguintes depois deles, ver aplicar-nivel.js → SORT_CLASSE)
 		const gruposPoderes = [
-			{ prefixo: "R", nome: "Raciais", poderes: poderesRaciais, raciais: true },
-			{ prefixo: "O", nome: "Origem", poderes: poderesOrigem },
-			{ prefixo: "D", nome: "Concedidos", poderes: poderesConcedidos },
-			{ prefixo: "C", nome: "Complicação", poderes: poderesComplicacao },
-			{ prefixo: "I", nome: "Idade", poderes: poderesIdade },
-			{ prefixo: "1", nome: "Classe", poderes: poderesClasse }
+			{ prefixo: "R", nome: "Raciais", poderes: poderesRaciais, raciais: true, sort: 100000 },
+			{ prefixo: "O", nome: "Origem", poderes: poderesOrigem, sort: 200000 },
+			{ prefixo: "D", nome: "Concedidos", poderes: poderesConcedidos, sort: 300000 },
+			{ prefixo: "C", nome: "Complicação", poderes: poderesComplicacao, sort: 400000 },
+			{ prefixo: "I", nome: "Idade", poderes: poderesIdade, sort: 500000 },
+			{ prefixo: PREFIXO_OBJETIVO, nome: "Objetivo Heroico", poderes: poderesObjetivo, sort: 550000 },
+			{ prefixo: "1", nome: "Classe", poderes: poderesClasse, sort: 600000 }
 		];
 		const poderes = [...poderesOrigem, ...poderesConcedidos, ...poderesClasse];
 

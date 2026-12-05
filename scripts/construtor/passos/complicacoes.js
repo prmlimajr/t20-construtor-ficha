@@ -36,13 +36,16 @@ export class Tela {
 		const disponiveis = this.complicacoesDisponiveis();
 		// foco: a clicada por último; se nenhuma, a escolhida
 		if (!disponiveis.some((c) => c.doc.uuid === this.focoComplicacao)) this.focoComplicacao = escolhida?.uuid ?? "";
+		const texto = (doc) => String(doc.system?.description?.value ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 		const resumo = (doc) => {
-			const t = String(doc.system?.description?.value ?? "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+			const t = texto(doc);
 			return t.length > 90 ? `${t.slice(0, 90).replace(/\s+\S*$/, "")}…` : t;
 		};
 		const card = (c) => ({
 			uuid: c.doc.uuid, nome: c.doc.name, img: c.doc.img,
 			sub: resumo(c.doc),
+			// a busca procura no nome e no texto da complicação
+			busca: `${c.doc.name} ${texto(c.doc)}`,
 			selecionado: escolhida?.uuid === c.doc.uuid,
 			foco: this.focoComplicacao === c.doc.uuid
 		});
@@ -72,7 +75,7 @@ export class Tela {
 				poderInfo: ehEscolhida && e.complicacaoPoder ? await this.infoPoder(poder(this.dados, e.complicacaoPoder)) : null
 			};
 		}
-		return { grupos, info, escolhidaNome: escolhida?.name ?? "" };
+		return { grupos, info, escolhidaNome: escolhida?.name ?? "", filtro: this.filtros?.complicacao ?? "" };
 	}
 
 	/* Ações do passo (ApplicationV2 chama com this = janela). */

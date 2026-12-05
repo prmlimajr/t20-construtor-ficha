@@ -7,7 +7,7 @@ import { ELEMENTOS } from "./afinidade.js";
 
 /** Nome do poder ou magia sem o prefixo do construtor ("R - ", "1 - ", "12 - "…). */
 export function nomeBase(nome) {
-	return String(nome ?? "").replace(/^(?:[A-Z]|\d{1,2})\s+-\s+/, "").trim();
+	return String(nome ?? "").replace(/^(?:[A-Z]{1,2}|\d{1,2})\s+-\s+/, "").trim();
 }
 
 /** Chaves de busca de um nome: completo e sem o complemento entre parênteses ("Ambidestria (Guerreiro)"). */
