@@ -894,7 +894,7 @@ const PODERES_DO_CONSTRUTOR = [
 		img: "icons/creatures/reptiles/lizard-iguana-green.webp",
 		descricao: "<p>Você sofre –5 em testes contra efeitos de frio e sofre 1 ponto de dano adicional por dado de dano de frio.</p>"
 	},
-	// Drigg. "exclusivo": ligado só à raça pelo id; o Faro não troca o homônimo do minotauro (nem os do suplemento)
+	// Drigg (Bestiário de Arton). "exclusivo": ligado só à raça pelo id; o Faro não troca o homônimo do minotauro (nem os do suplemento)
 	{
 		nome: "Arsenal Primitivo",
 		tipo: "racial", subtipo: "Drigg", exclusivo: true,
@@ -928,7 +928,7 @@ const PODERES_DO_CONSTRUTOR = [
 			}
 		}, efeitoSomar("Ribeirinho Diminuto: natação", img, [["system.attributes.movement.swim.base", "@attributes.movement.walk.base"]])]
 	},
-	// Khelk'kar. "exclusivo": ligado só à raça pelo id
+	// Khelk'kar (Bestiário de Arton). "exclusivo": ligado só à raça pelo id
 	{
 		nome: "Fera das Sanguinárias",
 		tipo: "racial", subtipo: "Khelk'kar", exclusivo: true,
@@ -1688,18 +1688,20 @@ const RACAS_DO_CONSTRUTOR = [
 	{
 		nome: "Drigg",
 		modelo: "Elfo",
+		livro: "Bestiário de Arton",
 		img: "systems/tormenta20/icons/racas/goblin.webp",
 		atributos: { for: -1, des: 2, con: 0, int: 0, sab: 1, car: 0 },
 		habilidades: ["Arsenal Primitivo", "Faro", "Ribeirinho Diminuto"],
-		descricao: "<p>Drigg. Destreza +2, Sabedoria +1, Força –1. Longevidade normal. Devotos: Allihanna, Canastra, Hyninn, Megalokk, Nerelim e Oceano.</p>"
+		descricao: "<p>Drigg (<em>Bestiário de Arton</em>). Destreza +2, Sabedoria +1, Força –1. Longevidade normal. Devotos: Allihanna, Canastra, Hyninn, Megalokk, Nerelim e Oceano.</p>"
 	},
 	{
 		nome: "Khelk'kar",
 		modelo: "Elfo",
+		livro: "Bestiário de Arton",
 		img: "icons/creatures/abilities/stinger-poison-scorpion-brown.webp",
 		atributos: { for: 2, des: 0, con: 1, int: 0, sab: 0, car: -2 },
 		habilidades: ["Fera das Sanguinárias", "Ferrão", "Pinças", "Anatomia Incomum"],
-		descricao: "<p>Khelk'kar. Força +2, Constituição +1, Carisma –2. Longevidade x2. Devotos: Altair, Kallyadranoch, Lamashtu, Megalokk e o Deus do Medo.</p>"
+		descricao: "<p>Khelk'kar (<em>Bestiário de Arton</em>). Força +2, Constituição +1, Carisma –2. Longevidade x2. Devotos: Altair, Kallyadranoch, Lamashtu, Megalokk e o Deus do Medo.</p>"
 	},
 	{
 		// variante com atributos próprios: Sabedoria +1 e +1 em dois atributos (sem repetir a Sabedoria)
