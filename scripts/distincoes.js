@@ -49,6 +49,29 @@ export function poderDistincaoPermitido(dados, poder, temPoder = () => false) {
 	return (dados.distincoes.marcas.get(distincao) ?? []).some((m) => temPoder(m));
 }
 
+/**
+ * Marcas que podem entrar pela "Admissão em distinção" na subida de nível: as das distinções do construtor
+ * e as do compêndio "Distinções" do Suplementos de Arton. Sem repetir nomes, por distinção e nome.
+ * @param {(poder) => boolean} permitido  marcas do suplemento: a chave "Poderes" do suplemento está ligada?
+ *   (as do construtor sempre entram)
+ * @returns {object[]} os documentos das marcas
+ */
+export function marcasDeAdmissao(dados, poderes, permitido = () => true) {
+	const vistos = new Set();
+	const comDistincao = [];
+	for (const p of poderes ?? []) {
+		if (!ehMarca(p) || vistos.has(p.name)) continue;
+		// as do construtor trazem a distinção no próprio poder; as do suplemento, pelo índice (pasta)
+		const distincao = distincaoDoPoder(dados, p) ?? p.distincao ?? null;
+		if (!distincao || !(p.substituto || permitido(p))) continue;
+		vistos.add(p.name);
+		comDistincao.push({ p, distincao });
+	}
+	return comDistincao
+		.sort((a, b) => a.distincao.localeCompare(b.distincao, "pt-BR") || a.p.name.localeCompare(b.p.name, "pt-BR"))
+		.map((x) => x.p);
+}
+
 /** Poderes de distinção que entram na lista de poderes gerais (todos menos as marcas). */
 export function ehPoderDeDistincao(dados, poder) {
 	return !!distincaoDoPoder(dados, poder) && poder.type === "poder" && !ehMarca(poder) && ["geral", "distincao"].includes(poder.system?.tipo);

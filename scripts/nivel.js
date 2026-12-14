@@ -113,8 +113,10 @@ export function montarNivel({
 	// homebrew: o Aumento de Atributo sai dos poderes de classe e vem ao entrar num novo patamar.
 	// Quantas vezes: 1 ou 2 (true = 2, como antes da configuração); false/0 = regra desligada
 	aumentoPorPatamar = false,
-	// marcas das distinções definidas pelo construtor (não estão em compêndio: entram pela admissão, aqui)
-	marcasDistincao = []
+	// marcas que podem entrar pela admissão: as das distinções do construtor e as do compêndio do suplemento
+	marcasDistincao = [],
+	// nome da distinção de uma marca (as do construtor trazem em .distincao; as do suplemento, pela pasta)
+	nomeDistincao = (m) => m.distincao ?? null
 }) {
 	const prog = progressaoDe(progressao, classe.nome);
 	if (!prog) return { erro: "semProgressao" };
@@ -192,12 +194,12 @@ export function montarNivel({
 		e.requer = { id: e.requer.id, uuid: pai?.opcoes.find((o) => normalizar(o.nome) === normalizar(e.requer.opcao))?.doc.uuid ?? null };
 	}
 
-	// admissão numa distinção do construtor (opcional): a marca entra na ficha e libera os poderes da distinção
+	// admissão numa distinção (opcional): a marca entra na ficha e libera os poderes da distinção
 	const admissao = marcasDistincao.filter((m) => !ficha.temPoder(m.name));
 	if (admissao.length) {
 		escolhas.push({
 			id: "admissaoDistincao", titulo: "Admissão em distinção", opcional: true, requer: null,
-			opcoes: admissao.map((m) => ({ nome: `${m.distincao}: ${m.name}`, doc: m, conjuracao: null, magiasExtra: 0 }))
+			opcoes: admissao.map((m) => ({ nome: nomeDistincao(m) ? `${nomeDistincao(m)}: ${m.name}` : m.name, doc: m, conjuracao: null, magiasExtra: 0 }))
 		});
 	}
 

@@ -1192,7 +1192,13 @@ export class ModeloConstrutor {
 					if (regra.pericia === "bonus" && v.pericias.length) ajuste({ bonusPericias: v.pericias, bonus: regra.bonus });
 					for (const n of v.poderes) {
 						const extra = poder(this.dados, n);
-						if (extra) out.poderes.push(extra);
+						if (!extra) continue;
+						out.poderes.push(extra);
+						// magias que o poder escolhido concede (ex.: chassi Palha do golem → Controlar Plantas)
+						for (const nm of extra.magiasConcedidas ?? []) {
+							const m = magiaPorNome(this.dados, nm);
+							if (m) out.magias.push({ doc: m, atributo: extra.atributoMagias ?? null });
+						}
 					}
 					const sufixo = regra.pericia === "bonus" ? ` +${regra.bonus}` : "";
 					resumo = [...v.pericias.map((k) => `${rotuloPericia(k)}${sufixo}`), ...v.poderes].join(", ");

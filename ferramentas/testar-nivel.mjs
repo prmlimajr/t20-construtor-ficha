@@ -193,7 +193,7 @@ const caminhoSup = path.join(aqui, ".cache/suplemento.json");
 const sup = fs.existsSync(caminhoSup) ? JSON.parse(fs.readFileSync(caminhoSup, "utf8")) : null;
 // poderes e classes definidos pelo próprio construtor (dados.js), na mesma ordem que o módulo monta:
 // sistema, construtor (não exclusivos), suplemento (sem os substituídos), construtor exclusivos
-const { poderesSubstitutos, classesDoConstrutor, poderesMantidosDoSuplemento } = await import("../scripts/dados.js");
+const { poderesSubstitutos, classesDoConstrutor, poderesMantidosDoSuplemento, racasDoConstrutor } = await import("../scripts/dados.js");
 const poderesSup = (sup?.itens ?? []).filter((i) => i.type === "poder");
 const doConstrutor = poderesSubstitutos({ ligado: !!sup, poderes: poderesSup });
 const poderes = [
@@ -209,7 +209,9 @@ const dados = {
 	classes: [...classesSistema, ...(sup?.itens ?? []).filter((i) => i.type === "classe"), ...classesDoConstrutor(classesSistema)],
 	// como em dados.js: magia do suplemento com o nome de uma do livro básico fica de fora
 	magias: ((base) => [...base, ...(sup?.itens ?? []).filter((i) => i.type === "magia" && !base.some((b) => normalizar(b.name) === normalizar(i.name)))])(lerPack("magias")),
-	racas: [...lerPack("racas"), ...(sup?.itens ?? []).filter((i) => i.type === "race")]
+	// como em dados.js: as do sistema, as do suplemento e as do construtor (Drigg, Khelk'kar…), para os
+	// poderes gerais de raça dessas raças ficarem só para elas
+	racas: ((sistema) => [...sistema, ...(sup?.itens ?? []).filter((i) => i.type === "race"), ...racasDoConstrutor(sistema, poderes)])(lerPack("racas"))
 };
 const progressao = json("progressao.json");
 delete progressao._comentario;
@@ -841,6 +843,55 @@ if (sup) {
 	const dinamo = daDistincao.find((o) => o.nome === "Dínamo Vivo");
 	ok(!dinamo.disponivel && /Reflexos/.test(dinamo.motivo), `Dínamo Vivo exige treinado em Reflexos e Vontade (${dinamo.motivo})`);
 	ok(!daDistincao.find((o) => o.nome === "Super Choque").disponivel, "Super Choque exige Escudo Cintilante e Salto Trovejante");
+}
+
+/* ---------- 4d. Admissão também nas distinções do compêndio "Distinções" do suplemento ---------- */
+if (sup) {
+	console.log("\nAdmissão nas distinções do suplemento:");
+	const { comDistincoesDoConstrutor } = await import("../scripts/dados.js");
+	const { indexarDistincoes, poderDistincaoPermitido, ehPoderDeDistincao, distincaoDoPoder, marcasDeAdmissao } = await import("../scripts/distincoes.js");
+	// pasta como no módulo (suplementos.js): a cadeia de pastas do compêndio, da raiz até o item
+	const pastaDe = (id) => {
+		const nomes = [];
+		for (let f = sup.pastas.find((p) => p._id === id); f; f = sup.pastas.find((p) => p._id === f.folder)) nomes.unshift(f.name);
+		return nomes.join(" / ");
+	};
+	const daDistincao = sup.itens.filter((i) => i.pack === "distincoes" && i.type === "poder")
+		.map((d) => ({ uuid: d.uuid, name: d.name, pasta: pastaDe(d.folder), subtipo: d.system?.subtipo }));
+	const dadosD = { ...dados, distincoes: comDistincoesDoConstrutor(indexarDistincoes(daDistincao), doConstrutor) };
+	const variantes = variantesDe(progressao);
+	const ok = (cond, msg) => { if (conferir(cond, msg)) console.log(`  ✓ ${msg}`); };
+
+	const todas = marcasDeAdmissao(dadosD, dados.poderes);
+	const doConstrutorSo = marcasDeAdmissao(dadosD, dados.poderes, () => false);
+	ok(todas.some((m) => m.name === "Tirar Leite de Pedra (Marca)") && todas.some((m) => m.name === "Comunhão Elétrica (Marca)"), `marcas do suplemento e do construtor juntas (${todas.length})`);
+	ok(new Set(todas.map((m) => m.name)).size === todas.length, "sem marcas repetidas");
+	ok(doConstrutorSo.length === 3, "com a chave \"Poderes\" do suplemento desligada, só as três do construtor");
+
+	const calcular = (a) => {
+		const ficha = lerFicha(a, { regrasClasses, variantes });
+		return montarNivel({
+			dados: dadosD, progressao, ficha, classe: ficha.classes[0], lerPreRequisito, regrasPoderesClasse, regrasClasses,
+			marcasDistincao: todas, nomeDistincao: (p) => distincaoDoPoder(dadosD, p),
+			selecionavel: (p) => poderDistincaoPermitido(dadosD, p, (n) => ficha.temPoder(n)),
+			ehGeral: (p) => p.system?.tipo === "geral" || ehPoderDeDistincao(dadosD, p)
+		});
+	};
+	const a = novoAtor("Ladino", []);
+	a.items.find((i) => i.type === "classe").system.niveis = 1;
+	a.reset();
+	let r = calcular(a);
+	const adm = r.escolhas.find((e) => e.id === "admissaoDistincao");
+	const opVigarista = adm?.opcoes.find((o) => o.doc.name === "Tirar Leite de Pedra (Marca)");
+	ok(opVigarista?.nome === "Vigarista: Tirar Leite de Pedra (Marca)", `admissão com a marca do suplemento: "${opVigarista?.nome}"`);
+	ok(!r.poderesGerais.some((o) => distincaoDoPoder(dadosD, o.doc) === "Vigarista"), "sem a marca, os poderes da Vigarista não aparecem");
+	const poder = r.poderesClasse.find((o) => o.disponivel);
+	const plano = montarPlano(r, { classeId: a.items.find((i) => i.type === "classe").id, poder, selecoes: { admissaoDistincao: opVigarista.doc.uuid }, magias: [] });
+	await aplicarNivel(a, plano);
+	ok(a.items.some((i) => nomeBase(i.name) === "Tirar Leite de Pedra (Marca)"), "escolhida a admissão, a marca do suplemento entra na ficha");
+	r = calcular(a);
+	ok(!r.escolhas.some((e) => e.opcoes?.some((o) => o.doc.name === "Tirar Leite de Pedra (Marca)")), "com a marca, ela sai da admissão");
+	ok(r.poderesGerais.some((o) => o.nome === "Aquele Papinho"), "com a marca, os poderes da Vigarista aparecem (Aquele Papinho)");
 }
 
 /* ---------- 5. A janela de subir de nível, nível a nível ---------- */

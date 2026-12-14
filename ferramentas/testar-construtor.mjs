@@ -984,6 +984,163 @@ if (sup) {
 	}
 }
 
+/* ---------- Drigg: raça nova do construtor (atributos e três habilidades próprias) ---------- */
+{
+	console.log("\nDrigg:");
+	const dados = await dadosCom({});
+	const raca = dados.racas.find((r) => r.name === "Drigg");
+	conferir(raca?.substituto && !raca.varianteDe, "a raça Drigg está na lista, como raça nova do construtor");
+	const at = raca?.system.atributos ?? {};
+	conferir(at.des === 2 && at.sab === 1 && at.for === -1 && at.con === 0 && at.int === 0 && at.car === 0, "atributos: Des +2, Sab +1, For –1");
+	const w = new ConstrutorFicha(ator("Drigg"));
+	await w._prepareContext();
+	w.render = () => {};
+	w.definirCampo("raca", raca.uuid);
+	const poderes = w.poderesDaRaca().map((x) => x.poder);
+	const nomes = poderes.map((p) => p.name);
+	conferir(nomes.length === 3 && ["Arsenal Primitivo", "Faro", "Ribeirinho Diminuto"].every((n) => nomes.includes(n)), `habilidades: Arsenal Primitivo, Faro e Ribeirinho Diminuto (${nomes.join(", ")})`);
+	const faro = poderes.find((p) => p.name === "Faro");
+	conferir(faro?.exclusivo && faro.system.subtipo === "Drigg", "o Faro é o do drigg (exclusivo), não o do minotauro");
+	conferir(dados.poderesPorNome.get("faro")?.system?.subtipo !== "Drigg", "a busca por nome continua achando o Faro do sistema");
+	const mudancas = poderes.find((p) => p.name === "Ribeirinho Diminuto")?.effects.flatMap((e) => e.system.changes) ?? [];
+	const valor = (k) => mudancas.find((c) => c.key === k)?.value;
+	conferir(valor("system.tracos.tamanho") === "peq" && valor("system.attributes.movement.walk.base") === 6 && valor("system.attributes.movement.swim.base") === "@attributes.movement.walk.base",
+		"Ribeirinho Diminuto: Pequeno, deslocamento 6m e natação igual ao terrestre");
+	const devotos = dados.divindades.filter((d) => d.devotos?.racas?.includes("Drigg")).map((d) => d.nome).sort().join(", ");
+	conferir(devotos === "Allihanna, Hyninn, Megalokk, Oceano", `devotos (deuses maiores): ${devotos}`);
+}
+
+/* ---------- Khelk'kar: raça nova do construtor (monstro Grande, ferrão e pinças) ---------- */
+{
+	console.log("\nKhelk'kar:");
+	const dados = await dadosCom({});
+	const raca = dados.racas.find((r) => r.name === "Khelk'kar");
+	conferir(raca?.substituto && !raca.varianteDe, "a raça Khelk'kar está na lista, como raça nova do construtor");
+	const at = raca?.system.atributos ?? {};
+	conferir(at.for === 2 && at.con === 1 && at.car === -2 && at.des === 0 && at.int === 0 && at.sab === 0, "atributos: For +2, Con +1, Car –2");
+	const w = new ConstrutorFicha(ator("Khelkkar"));
+	await w._prepareContext();
+	w.render = () => {};
+	w.definirCampo("raca", raca.uuid);
+	const poderes = w.poderesDaRaca().map((x) => x.poder);
+	const nomes = poderes.map((p) => p.name);
+	conferir(nomes.length === 4 && ["Fera das Sanguinárias", "Ferrão", "Pinças", "Anatomia Incomum"].every((n) => nomes.includes(n)), `habilidades: Fera das Sanguinárias, Ferrão, Pinças e Anatomia Incomum (${nomes.join(", ")})`);
+	const mudancas = (nome) => poderes.find((p) => p.name === nome)?.effects.flatMap((e) => e.system.changes) ?? [];
+	const valor = (nome, k) => mudancas(nome).find((c) => c.key === k)?.value;
+	conferir(valor("Fera das Sanguinárias", "system.detalhes.tipo") === "mon" && valor("Fera das Sanguinárias", "system.tracos.resistencias.veneno.imunidade") === true && valor("Fera das Sanguinárias", "system.attributes.sentidos.value") === "escuro",
+		"Fera das Sanguinárias: monstro, imune a veneno, visão no escuro");
+	conferir(valor("Anatomia Incomum", "system.tracos.tamanho") === "gra" && valor("Anatomia Incomum", "system.attributes.movement.walk.base") === 12 && valor("Anatomia Incomum", "system.attributes.movement.climb.base") === "@attributes.movement.walk.base",
+		"Anatomia Incomum: Grande, deslocamento 12m e escalada igual ao terrestre");
+	const dano = (nome) => poderes.find((p) => p.name === nome)?.system.rolls?.find((r) => r.type === "dano")?.parts ?? [];
+	conferir(JSON.stringify(dano("Ferrão")) === JSON.stringify([["1d6+@for", "perfuracao", ""], ["1d6", "perda", ""]]), "Ferrão: 1d6 de perfuração mais 1d6 de perda de PV (veneno)");
+	conferir(dano("Pinças")[0]?.[0] === "1d10+@for" && dano("Pinças")[0]?.[1] === "corte", "Pinças: 1d10 de corte");
+	conferir(poderes.every((p) => p.exclusivo && p.system.subtipo === "Khelk'kar"), "as habilidades são exclusivas da raça");
+	const devotos = dados.divindades.filter((d) => d.devotos?.racas?.includes("Khelk'kar")).map((d) => d.nome).sort().join(", ");
+	conferir(devotos === "Kallyadranoch, Megalokk", `devotos (deuses maiores): ${devotos}`);
+}
+
+/* ---------- Chassi Palha do golem (Ameaças de Arton): material novo, com magia ---------- */
+{
+	console.log("\nChassi Palha:");
+	const dados = await dadosCom({ suplementos: true, supRacas: true, supPoderes: true });
+	const golem = dados.racas.find((r) => r.name === "Golem" && dados.fonteSuplemento?.has(r.uuid));
+	conferir(golem, "o golem do suplemento está carregado para o teste");
+	if (golem) {
+		const palha = dados.poderes.find((p) => p.name === "Palha" && p.substituto);
+		const mud = palha?.effects.flatMap((e) => e.system.changes) ?? [];
+		const val = (k) => mud.find((c) => c.key === k)?.value;
+		conferir(val("system.atributos.for.bonus") === 1 && val("system.atributos.des.bonus") === 1 && val("system.tracos.resistencias.dano.bonus") === 5,
+			"Palha: Força +1, Destreza +1 e redução de dano 5");
+		conferir(palha?.effects.some((e) => e.system.abilityUse?.custo === -1 && e.system.abilityUse.names.includes("Controlar Plantas")), "Palha: redutor de –1 PM em Controlar Plantas");
+		const w = new ConstrutorFicha(ator("Espantalho"));
+		await w._prepareContext();
+		w.render = () => {};
+		w.definirCampo("raca", golem.uuid);
+		const regra = w.escolhasRaciais().map((x) => x.regra).find((r) => r.id === "chassiGolemAmeacas");
+		conferir(regra?.poder?.lista.includes("Palha"), "Palha está entre os materiais do chassi");
+		w.definirCampo("racaEscolhas.chassiGolemAmeacas", { pericias: [], poderes: ["Palha"] });
+		const plano = w.plano();
+		conferir(plano.poderesRaciais.some((p) => p.name === "Palha"), "escolhida, a Palha entra na ficha como poder racial");
+		const magia = plano.magiasRaciais.find((m) => m.doc.name === "Controlar Plantas");
+		conferir(magia?.atributo === "for", `Controlar Plantas entra na ficha com Força como atributo-chave (${magia?.atributo})`);
+
+		// Topiaria: atributos e Natureza Vegetal (imunidades)
+		const topiaria = dados.poderes.find((p) => p.name === "Topiaria" && p.substituto);
+		const mudT = topiaria?.effects.flatMap((e) => e.system.changes) ?? [];
+		const valT = (k) => mudT.find((c) => c.key === k)?.value;
+		conferir(valT("system.atributos.des.bonus") === 2 && valT("system.atributos.sab.bonus") === 1 && valT("system.atributos.int.bonus") === -1,
+			"Topiaria: Destreza +2, Sabedoria +1 e Inteligência –1");
+		const imunes = mudT.filter((c) => c.key === "system.tracos.ic.value").map((c) => c.value);
+		conferir(imunes.includes("atordoamento") && imunes.includes("metamorfose"), "Topiaria: Natureza Vegetal (imune a atordoamento e metamorfose)");
+		conferir(regra?.poder?.lista.includes("Topiaria"), "Topiaria está entre os materiais do chassi");
+		const w2 = new ConstrutorFicha(ator("Arbusto"));
+		await w2._prepareContext();
+		w2.render = () => {};
+		w2.definirCampo("raca", golem.uuid);
+		w2.definirCampo("racaEscolhas.chassiGolemAmeacas", { pericias: [], poderes: ["Topiaria"] });
+		conferir(w2.plano().poderesRaciais.some((p) => p.name === "Topiaria"), "escolhida, a Topiaria entra na ficha como poder racial");
+	}
+}
+
+/* ---------- Poderes gerais de raça do construtor (Drigg, Khelk'kar, Nagah, Salamandra, Lâmia, Elfo-do-Gelo) ---------- */
+{
+	console.log("\nPoderes de raça novos:");
+	const { poderRacialPermitido } = await import("../scripts/poderes-raciais.js");
+	const { criarLeitorPreRequisitos } = await import("../scripts/nivel.js");
+	const { normalizar } = await import("../scripts/regras.js");
+	// com as raças do suplemento (Nagah)
+	const dados = await dadosCom({ suplementos: true, supRacas: true, supPoderes: true });
+	conferir(dados.racas.some((r) => /^Nagah/.test(r.name)), "as raças do suplemento (Nagah) estão carregadas para o teste");
+	const p = (nome) => dados.poderes.find((x) => x.name === nome && x.substituto);
+	const pode = (nome, raca) => poderRacialPermitido(dados, p(nome), raca);
+	const esperado = {
+		"Artesão de Ossos": ["Drigg"],
+		"Braços Mutantes": ["Khelk'kar"],
+		"Pressionar": ["Khelk'kar"],
+		"Cauda Preênsil": ["Salamandra", "Nagah (Fêmea)", "Nagah (Macho)"],
+		"Magia Sedutora": ["Lâmia", "Nagah (Fêmea)"],
+		"Marca de Beluhga": ["Elfo-do-Gelo"]
+	};
+	for (const [nome, racas] of Object.entries(esperado)) {
+		const nagahCarregado = dados.racas.some((r) => /^Nagah/.test(r.name));
+		const testadas = racas.filter((r) => !/^Nagah/.test(r) || nagahCarregado);
+		conferir(p(nome) && testadas.every((r) => pode(nome, r)), `${nome}: aparece para ${testadas.join(", ")}`);
+		conferir(!pode(nome, "Humano") && !pode(nome, "Elfo"), `${nome}: não aparece para humano nem para elfo`);
+	}
+	// Galope Atropelador: de qualquer raça, com o pré-requisito Cascos (correção em data/pre-requisitos.json)
+	conferir(pode("Galope Atropelador", "Humano") && pode("Galope Atropelador", "Manotauro"), "Galope Atropelador: sem restrição de raça");
+	const correcoes = JSON.parse(fs.readFileSync(path.join(raizModulo, "data/pre-requisitos.json"), "utf8"));
+	const ler = criarLeitorPreRequisitos(dados, correcoes);
+	const galope = ler(p("Galope Atropelador"));
+	conferir(galope?.condicoes.length === 1 && galope.condicoes[0].tipo === "poder" && normalizar(galope.condicoes[0].nome) === "cascos" && !galope.naoReconhecidos.length,
+		`Galope Atropelador: pré-requisito Cascos (${JSON.stringify(galope?.condicoes)})`);
+	const sedutora = ler(p("Magia Sedutora"));
+	conferir(sedutora?.condicoes[0]?.tipo === "atributo" && sedutora.condicoes[0].atributo === "car" && sedutora.condicoes[0].min === 1, "Magia Sedutora: pré-requisito Car 1");
+	conferir(p("Galope Atropelador").system.ativacao?.execucao === "full" && p("Galope Atropelador").system.ativacao?.custo === 2, "Galope Atropelador: ação completa e 2 PM");
+
+	// Tabela "Poderes de Raça": poderes de outras raças liberados para estas (uma versão de cada)
+	const { PODERES_DE_OUTRAS_RACAS } = await import("../scripts/poderes-raciais.js");
+	const base = (nome) => normalizar(nome).replace(/\s*\([^)]*\)\s*$/, "").trim();
+	const geraisPara = (raca) => dados.poderes.filter((x) => x.system?.tipo === "geral" && poderRacialPermitido(dados, x, raca));
+	for (const [raca, nomes] of Object.entries(PODERES_DE_OUTRAS_RACAS)) {
+		if (!dados.racas.some((r) => r.name === raca)) {
+			conferir(false, `${raca}: a raça não está nos dados`);
+			continue;
+		}
+		const lista = geraisPara(raca);
+		for (const nome of nomes) {
+			const versoes = lista.filter((x) => base(x.name) === base(nome));
+			conferir(versoes.length === 1, `${raca}: ${nome} aparece uma vez (${versoes.map((x) => x.name).join(", ") || "nenhuma"})`);
+		}
+	}
+	conferir(geraisPara("Elfo-do-Gelo").some((x) => x.name === "Familiar de Água") && geraisPara("Salamandra").some((x) => x.name === "Familiar de Fogo"), "Familiar de Água (elfo-do-gelo) e Familiar de Fogo (salamandra)");
+	conferir(!geraisPara("Humano").some((x) => ["entre as pernas", "familiar de agua", "familiar de fogo", "estirpe arcana"].includes(base(x.name))), "humano não recebe esses poderes");
+	const hynne = geraisPara("Hynne").filter((x) => base(x.name) === "entre as pernas").map((x) => x.name);
+	conferir(hynne.length === 1 && hynne[0] === "Entre as Pernas (Hynne)", `hynne continua só com a versão dele (${hynne.join(", ")})`);
+	const goblin = geraisPara("Goblin").filter((x) => base(x.name) === "entre as pernas").map((x) => x.name);
+	conferir(goblin.length === 1 && goblin[0] === "Entre as Pernas (Goblin)", `goblin continua só com a versão dele (${goblin.join(", ")})`);
+}
+
 /* ---------- Qareen ubaneri (Dragão Brasil 233): atributos próprios e Linhagem Kipane no lugar de Desejos ---------- */
 {
 	console.log("\nQareen ubaneri:");

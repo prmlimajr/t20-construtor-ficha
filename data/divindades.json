@@ -28,12 +28,13 @@
       "simbolo": "Para bárbaros e outros adoradores de animais, o símbolo corresponde ao respectivo animal. Para outros, uma pequena árvore.",
       "energia": "Positiva",
       "arma": "Bordão",
-      "devotosTexto": "Dahllan, elfos, sílfides, bárbaros, caçadores, druidas.",
+      "devotosTexto": "Dahllan, elfos, sílfides, driggs, bárbaros, caçadores, druidas.",
       "devotos": {
         "racas": [
           "Dahllan",
           "Elfo",
-          "Sílfide"
+          "Sílfide",
+          "Drigg"
         ],
         "classes": [
           "Bárbaro",
@@ -122,12 +123,13 @@
       "simbolo": "Uma adaga atravessando uma máscara, ou uma raposa.",
       "energia": "Qualquer",
       "arma": "Adaga",
-      "devotosTexto": "Hynne, goblins, sílfides, bardos, bucaneiros, ladinos, inventores, nobres.",
+      "devotosTexto": "Hynne, goblins, sílfides, driggs, bardos, bucaneiros, ladinos, inventores, nobres.",
       "devotos": {
         "racas": [
           "Hynne",
           "Goblin",
-          "Sílfide"
+          "Sílfide",
+          "Drigg"
         ],
         "classes": [
           "Bardo",
@@ -154,12 +156,13 @@
       "simbolo": "Escamas de cinco cores diferentes.",
       "energia": "Negativa",
       "arma": "Lança",
-      "devotosTexto": "Elfos, medusas, sulfure, arcanistas, cavaleiros, guerreiros, lutadores, nobres.",
+      "devotosTexto": "Elfos, medusas, sulfure, khelk'kar, arcanistas, cavaleiros, guerreiros, lutadores, nobres.",
       "devotos": {
         "racas": [
           "Elfo",
           "Medusa",
-          "Sulfure"
+          "Sulfure",
+          "Khelk'kar"
         ],
         "classes": [
           "Arcanista",
@@ -304,14 +307,16 @@
       "simbolo": "A garra de um monstro.",
       "energia": "Negativa",
       "arma": "Maça",
-      "devotosTexto": "Goblins, medusas, minotauros, sulfure, trogs, bárbaros, caçadores, druidas, lutadores.",
+      "devotosTexto": "Goblins, medusas, minotauros, sulfure, trogs, driggs, khelk'kar, bárbaros, caçadores, druidas, lutadores.",
       "devotos": {
         "racas": [
           "Goblin",
           "Medusa",
           "Minotauro",
           "Sulfure",
-          "Trog"
+          "Trog",
+          "Drigg",
+          "Khelk'kar"
         ],
         "classes": [
           "Bárbaro",
@@ -371,13 +376,14 @@
       "simbolo": "Uma concha.",
       "energia": "Qualquer",
       "arma": "Tridente",
-      "devotosTexto": "Dahllan, hynne, minotauros, sereias/tritões, bárbaros, bucaneiros, caçadores, druidas.",
+      "devotosTexto": "Dahllan, hynne, minotauros, sereias/tritões, driggs, bárbaros, bucaneiros, caçadores, druidas.",
       "devotos": {
         "racas": [
           "Dahllan",
           "Hynne",
           "Minotauro",
-          "Sereia/Tritão"
+          "Sereia/Tritão",
+          "Drigg"
         ],
         "classes": [
           "Bárbaro",

@@ -386,7 +386,7 @@
       "titulo": "Material do chassi",
       "quantidade": 1,
       "poder": {
-        "lista": "poderes:Barro|Bronze|Carne|Dourado|Espelhos|Gelo|Pedra|Sucata",
+        "lista": "poderes:Barro|Bronze|Carne|Dourado|Espelhos|Gelo|Palha|Pedra|Sucata|Topiaria",
         "nome": "material",
         "maximo": 1
       }

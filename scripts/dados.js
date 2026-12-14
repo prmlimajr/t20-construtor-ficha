@@ -894,6 +894,195 @@ const PODERES_DO_CONSTRUTOR = [
 		img: "icons/creatures/reptiles/lizard-iguana-green.webp",
 		descricao: "<p>Você sofre –5 em testes contra efeitos de frio e sofre 1 ponto de dano adicional por dado de dano de frio.</p>"
 	},
+	// Drigg. "exclusivo": ligado só à raça pelo id; o Faro não troca o homônimo do minotauro (nem os do suplemento)
+	{
+		nome: "Arsenal Primitivo",
+		tipo: "racial", subtipo: "Drigg", exclusivo: true,
+		img: "systems/tormenta20/icons/racas/goblin.webp",
+		// a CD dos venenos e as armas ágeis dependem do veneno/arma em uso: ficam no texto
+		descricao: "<p>A CD para resistir aos venenos usados por você aumenta em +2 e você trata todas as armas primitivas (sem custo em T$, como bordão) ou de osso entalhado como ágeis.</p>"
+	},
+	{
+		nome: "Faro",
+		tipo: "racial", subtipo: "Drigg", exclusivo: true,
+		img: "systems/tormenta20/icons/racas/goblin.webp",
+		descricao: "<p>Você tem olfato apurado. Contra inimigos em alcance curto que não possa perceber, você não fica desprevenido e camuflagem total lhe causa apenas 20% de chance de falha.</p>",
+		// o mesmo sentido do Faro do minotauro no sistema
+		efeitos: (img) => [efeitoSomar("Faro", img, [["system.attributes.sentidos.value", "faro"]])]
+	},
+	{
+		nome: "Ribeirinho Diminuto",
+		tipo: "racial", subtipo: "Drigg", exclusivo: true,
+		img: "systems/tormenta20/icons/racas/goblin.webp",
+		descricao: "<p>Seu tamanho é Pequeno e seu deslocamento é 6m. Você recebe deslocamento de natação igual ao seu deslocamento terrestre e não sofre redução em deslocamento por terreno difícil natural.</p>",
+		// tamanho e deslocamento como a Peste Esguia do goblin; natação igual ao terrestre como o Empuxo do místico.
+		// Terreno difícil natural: o sistema não tem campo para isso, fica no texto
+		efeitos: (img) => [{
+			name: "Ribeirinho Diminuto", img, type: "base", transfer: true, disabled: false,
+			system: {
+				changes: [
+					{ key: "system.tracos.tamanho", value: "peq", type: "override", phase: "initial", priority: null },
+					{ key: "system.attributes.movement.walk.base", value: 6, type: "override", phase: "initial", priority: null }
+				],
+				onuse: false
+			}
+		}, efeitoSomar("Ribeirinho Diminuto: natação", img, [["system.attributes.movement.swim.base", "@attributes.movement.walk.base"]])]
+	},
+	// Khelk'kar. "exclusivo": ligado só à raça pelo id
+	{
+		nome: "Fera das Sanguinárias",
+		tipo: "racial", subtipo: "Khelk'kar", exclusivo: true,
+		img: "icons/creatures/abilities/stinger-poison-scorpion-brown.webp",
+		descricao: "<p>Você é uma criatura do tipo monstro e recebe imunidade a veneno e visão no escuro.</p>",
+		efeitos: (img) => [{
+			name: "Fera das Sanguinárias", img, type: "base", transfer: true, disabled: false,
+			system: {
+				changes: [
+					{ key: "system.detalhes.tipo", value: "mon", type: "override", phase: "initial", priority: null },
+					{ key: "system.tracos.resistencias.veneno.imunidade", value: true, type: "override", phase: "initial", priority: null },
+					{ key: "system.attributes.sentidos.value", value: "escuro", type: "add", phase: "initial", priority: null }
+				],
+				onuse: false
+			}
+		}]
+	},
+	{
+		nome: "Ferrão",
+		tipo: "racial", subtipo: "Khelk'kar", exclusivo: true,
+		img: "icons/creatures/abilities/stinger-poison-scorpion-brown.webp",
+		descricao: "<p>Você possui uma arma natural de ferrão (dano 1d6, crítico x2, perfuração, mais veneno). Uma vez por rodada, quando usa a ação agredir para atacar com outra arma, pode gastar 1 PM para fazer um ataque corpo a corpo extra com esse ferrão. O veneno do ferrão causa perda de 1d6 PV.</p>",
+		// arma natural como a Cauda da salamandra; o veneno entra como perda de PV na mesma rolagem de dano
+		ativacao: { execucao: "", custo: 1, qtd: "", condicao: "", special: "" },
+		rolls: [
+			{ name: "Ataque", key: "ataque0", type: "ataque", parts: [["1d20", "", ""], ["luta", "", ""], ["", "", ""]], versatil: "", adaptavel: "" },
+			{ name: "Dano", key: "dano1", type: "dano", parts: [["1d6+@for", "perfuracao", ""], ["1d6", "perda", ""]], versatil: "", adaptavel: "" }
+		]
+	},
+	{
+		nome: "Pinças",
+		tipo: "racial", subtipo: "Khelk'kar", exclusivo: true,
+		img: "systems/tormenta20/icons/poderes/ameacas/pincas.webp",
+		// não empunhar itens e o –2 em testes de manipulação ficam no texto (o sistema não tem campo para isso)
+		descricao: "<p>Você possui duas pinças no lugar das mãos. Elas não permitem empunhar itens, mas você ainda pode manipulá-los de outras formas. Se a ação requerer um teste, porém, você sofre –2 nele. Além disso, se ambas as pinças estiverem livres, você pode usá-las como uma única arma natural (dano 1d10, crítico x2, corte). Uma vez por rodada, quando usa a ação agredir para atacar com outra arma, pode gastar 1 PM para fazer um ataque corpo a corpo extra com as pinças.</p>",
+		ativacao: { execucao: "", custo: 1, qtd: "", condicao: "", special: "" },
+		rolls: [
+			{ name: "Ataque", key: "ataque0", type: "ataque", parts: [["1d20", "", ""], ["luta", "", ""], ["", "", ""]], versatil: "", adaptavel: "" },
+			{ name: "Dano", key: "dano1", type: "dano", parts: [["1d10+@for", "corte", ""]], versatil: "", adaptavel: "" }
+		]
+	},
+	{
+		nome: "Anatomia Incomum",
+		tipo: "racial", subtipo: "Khelk'kar", exclusivo: true,
+		img: "icons/creatures/abilities/stinger-poison-scorpion-brown.webp",
+		descricao: "<p>Seu tamanho é Grande, seu deslocamento é 12m e você recebe deslocamento de escalada igual ao deslocamento terrestre. Entretanto, não pode vestir itens, a menos que sejam mágicos ou adaptados para você (o que demora um dia e custa 50% do preço do item, sem contar melhorias).</p>",
+		// tamanho e deslocamento como o Corpulento do manotauro; escalada igual ao terrestre como Andar pelas Paredes.
+		// A restrição de vestir itens fica no texto
+		efeitos: (img) => [{
+			name: "Anatomia Incomum", img, type: "base", transfer: true, disabled: false,
+			system: {
+				changes: [
+					{ key: "system.tracos.tamanho", value: "gra", type: "override", phase: "initial", priority: null },
+					{ key: "system.attributes.movement.walk.base", value: 12, type: "override", phase: "initial", priority: null }
+				],
+				onuse: false
+			}
+		}, efeitoSomar("Anatomia Incomum: escalada", img, [["system.attributes.movement.climb.base", "@attributes.movement.walk.base"]])]
+	},
+	// Poderes gerais de raça (só para personagens da raça do subtipo; várias raças separadas por vírgula)
+	{
+		nome: "Artesão de Ossos",
+		tipo: "geral", subtipo: "Drigg",
+		img: "systems/tormenta20/icons/racas/goblin.webp",
+		descricao: "<p>Você sabe como empregar as técnicas de artesanato de ossos dos driggs em qualquer item que consiga fabricar (veneno ósseo, bomba óssea ou osso entalhado, material especial).</p>"
+	},
+	{
+		nome: "Braços Mutantes",
+		tipo: "geral", subtipo: "Khelk'kar",
+		img: "icons/creatures/abilities/stinger-poison-scorpion-brown.webp",
+		descricao: "<p>Você desenvolveu dois braços extras com mãos funcionais. Eles podem empunhar itens normalmente, mas não fornecem ações ou ataques extras.</p>"
+	},
+	{
+		nome: "Pressionar",
+		tipo: "geral", subtipo: "Khelk'kar",
+		img: "systems/tormenta20/icons/poderes/ameacas/pincas.webp",
+		descricao: "<p>Se estiver agarrando uma criatura com suas pinças, no início de cada um de seus turnos você causa o dano das pinças automaticamente nessa criatura. Sempre que rolar o resultado máximo em um desses dados de dano, você rola um dado extra, repetindo o processo a cada resultado máximo até um total de vezes igual ao valor máximo do dado.</p>"
+	},
+	{
+		nome: "Cauda Preênsil",
+		tipo: "geral", subtipo: "Nagah, Salamandra",
+		img: "icons/creatures/reptiles/lizard-iguana-green.webp",
+		descricao: "<p>Sua cauda funciona como um braço adicional. Isso permite empunhar um objeto, mas não concede ações extras. Se usá-la para empunhar uma arma leve, quando faz um ataque com a cauda, você pode substituir esse ataque por um ataque com a arma empunhada.</p>"
+	},
+	{
+		nome: "Magia Sedutora",
+		tipo: "geral", subtipo: "Lâmia, Nagah",
+		img: "icons/creatures/abilities/lion-roar-yellow.webp",
+		descricao: "<p>Criaturas que possam se sentir fisicamente atraídas por você sofrem –2 em testes de resistência contra suas magias. <em>Pré-requisito:</em> Car 1.</p>"
+	},
+	{
+		nome: "Marca de Beluhga",
+		tipo: "geral", subtipo: "Elfo-do-Gelo",
+		img: "systems/tormenta20/icons/racas/elfo.webp",
+		descricao: "<p>Você pode gastar 1 PM para criar uma camada de gelo sobre um de seus itens. Esta camada dura até o fim da cena e concede os benefícios da melhoria gelo eterno (<em>Tormenta20</em>, p. 166), cumulativo com outros materiais especiais. Efeito mágico.</p>",
+		ativacao: ativacao("", 1), duracao: NA_CENA
+	},
+	{
+		// Chassi de golem (material, escolhido na habilidade Chassi do golem do suplemento: data/racas.json)
+		nome: "Palha",
+		tipo: "racial", subtipo: "Golem", requerSuplemento: true,
+		img: "icons/environment/creatures/golem-stone-purple.webp",
+		descricao: "<p>Força +1 e Destreza +1. Você recebe redução de dano 5/corte ou fogo e +2 em Furtividade em florestas, e pode lançar <em>Controlar Plantas</em> (CD For); caso aprenda novamente essa magia, seu custo diminui em –1 PM. Entretanto, você não pode escolher um tamanho inicial maior que Médio.</p>",
+		// a magia entra na ficha ao escolher o chassi, com Força como atributo-chave
+		magias: ["Controlar Plantas"], atributoMagias: "for",
+		// RD 5 (o "/corte ou fogo", a Furtividade em florestas e o limite de tamanho ficam no texto);
+		// atributos como os outros chassis (bônus no atributo); redutor de –1 PM como o Animar Rochas
+		efeitos: (img) => [
+			efeitoSomar("Palha", img, [["system.tracos.resistencias.dano.bonus", 5]]),
+			efeitoSomar("Palha (Atributos)", img, [["system.atributos.for.bonus", 1], ["system.atributos.des.bonus", 1]]),
+			{
+				name: "Palha: Controlar Plantas –1 PM", img: "icons/svg/upgrade.svg", type: "base", transfer: true, disabled: true,
+				system: {
+					changes: [], onuse: true,
+					abilityUse: { description: "", automatic: false, aumenta: false, custo: -1, names: ["Controlar Plantas"], types: ["spell"] }
+				}
+			}
+		]
+	},
+	{
+		// Chassi de golem (material, como a Palha)
+		nome: "Topiaria",
+		tipo: "racial", subtipo: "Golem", requerSuplemento: true,
+		img: "icons/environment/creatures/golem-stone-purple.webp",
+		descricao: "<p>Destreza +2, Sabedoria +1 e Inteligência –1. Você recebe Natureza Vegetal (é imune a atordoamento e metamorfose, mas é afetado por efeitos que afetam plantas monstruosas — se o efeito não tiver um teste de resistência, você tem direito a um teste de Fortitude) e +2 em testes para agarrar e desarmar. Além disso, pode gastar uma ação de movimento para se posicionar como uma planta. Enquanto você permanecer nessa posição e completamente imóvel, outras criaturas precisam passar em um teste de Percepção (oposto por sua Enganação ou Furtividade com um bônus de +10) para perceber que você é uma criatura. Por fim, você não pode escolher elemental (fogo) ou vapor como sua fonte de energia.</p>",
+		// atributos como os outros chassis; Natureza Vegetal como a do finntroll (imunidades);
+		// +2 para agarrar/desarmar, a pose de planta e a restrição da fonte de energia ficam no texto
+		efeitos: (img) => [
+			efeitoSomar("Topiaria (Atributos)", img, [["system.atributos.des.bonus", 2], ["system.atributos.sab.bonus", 1], ["system.atributos.int.bonus", -1]]),
+			efeitoSomar("Natureza Vegetal", img, [["system.tracos.ic.value", "atordoamento"], ["system.tracos.ic.value", "metamorfose"]])
+		]
+	},
+	{
+		// "Familiar de <Elemento>" do qareen, com o elemento da raça (tabela "Poderes de Raça")
+		nome: "Familiar de Água",
+		tipo: "geral", subtipo: "Elfo-do-Gelo",
+		img: "systems/tormenta20/icons/racas/elfo.webp",
+		descricao: "<p>Seu familiar se transforma em uma criatura elemental de água (por exemplo, se seu familiar é um corvo, ele passa a ser um corvo feito de água e gelo). Seu familiar se torna imune a dano de frio e, sempre que você lança uma magia que gere um efeito de água ou frio, recebe +1 PM para gastar em aprimoramentos. Ele continua fornecendo seus benefícios originais. <em>Pré-requisito:</em> possuir um familiar.</p>"
+	},
+	{
+		nome: "Familiar de Fogo",
+		tipo: "geral", subtipo: "Salamandra",
+		img: "icons/creatures/reptiles/lizard-iguana-green.webp",
+		descricao: "<p>Seu familiar se transforma em uma criatura elemental de fogo (por exemplo, se seu familiar é um corvo, ele passa a ser um corvo feito de chamas). Seu familiar se torna imune a dano de fogo e, sempre que você lança uma magia que gere um efeito de fogo, recebe +1 PM para gastar em aprimoramentos. Ele continua fornecendo seus benefícios originais. <em>Pré-requisito:</em> possuir um familiar.</p>"
+	},
+	{
+		// de várias raças: vale para quem tem cascos de uma habilidade de raça (centauro, manotauro…).
+		// Sem raça no subtipo; o pré-requisito (correção em data/pre-requisitos.json: "Cascos") esconde dos demais
+		nome: "Galope Atropelador",
+		tipo: "geral", subtipo: "Racial",
+		img: "systems/tormenta20/icons/racas/minotauro.webp",
+		descricao: "<p>Você pode gastar 2 PM e uma ação completa para percorrer até o dobro do seu deslocamento; isso permite passar pelo espaço ocupado por inimigos menores que você, mas não permite passar duas vezes pelo mesmo espaço. Criaturas nos espaços percorridos sofrem dano igual ao dano de seu ataque com cascos e ficam caídas (Reflexos CD For reduz à metade e evita a condição). <em>Pré-requisito:</em> arma natural de cascos fornecida por uma habilidade de raça.</p>",
+		ativacao: ativacao("full", 2)
+	},
 	// Idades Variadas (Tormenta20, cap. 4): habilidades das faixas etárias e complicações de idade
 	{
 		nome: "Tamanho Menor",
@@ -1497,6 +1686,22 @@ const RACAS_DO_CONSTRUTOR = [
 		descricao: "<p>Elfo-do-gelo (<em>Bestiário de Arton</em>). Sabedoria +2, Destreza +1, Constituição –1.</p>"
 	},
 	{
+		nome: "Drigg",
+		modelo: "Elfo",
+		img: "systems/tormenta20/icons/racas/goblin.webp",
+		atributos: { for: -1, des: 2, con: 0, int: 0, sab: 1, car: 0 },
+		habilidades: ["Arsenal Primitivo", "Faro", "Ribeirinho Diminuto"],
+		descricao: "<p>Drigg. Destreza +2, Sabedoria +1, Força –1. Longevidade normal. Devotos: Allihanna, Canastra, Hyninn, Megalokk, Nerelim e Oceano.</p>"
+	},
+	{
+		nome: "Khelk'kar",
+		modelo: "Elfo",
+		img: "icons/creatures/abilities/stinger-poison-scorpion-brown.webp",
+		atributos: { for: 2, des: 0, con: 1, int: 0, sab: 0, car: -2 },
+		habilidades: ["Fera das Sanguinárias", "Ferrão", "Pinças", "Anatomia Incomum"],
+		descricao: "<p>Khelk'kar. Força +2, Constituição +1, Carisma –2. Longevidade x2. Devotos: Altair, Kallyadranoch, Lamashtu, Megalokk e o Deus do Medo.</p>"
+	},
+	{
 		// variante com atributos próprios: Sabedoria +1 e +1 em dois atributos (sem repetir a Sabedoria)
 		nome: "Qareen Ubaneri",
 		base: "Qareen",
@@ -1514,7 +1719,7 @@ const RACAS_DO_CONSTRUTOR = [
 	}
 ];
 
-function racasDoConstrutor(racas, poderes) {
+export function racasDoConstrutor(racas, poderes) {
 	const out = [];
 	for (const def of RACAS_DO_CONSTRUTOR) {
 		const base = racas.find((r) => r.name === (def.base ?? def.modelo));

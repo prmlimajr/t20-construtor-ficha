@@ -58,7 +58,7 @@
     }
   ],
   "longevidade": [
-    { "multiplicador": 2, "aPartirDe": "adulto", "racas": ["Anão", "Meio-Elfo", "Qareen"] },
+    { "multiplicador": 2, "aPartirDe": "adulto", "racas": ["Anão", "Meio-Elfo", "Qareen", "Khelk'kar"] },
     { "multiplicador": 5, "aPartirDe": "adulto", "racas": ["Dahllan", "Duende", "Eiradaan", "Elfo", "Golem", "Osteon", "Sátiro", "Sílfide"] },
     { "multiplicador": 0.7, "aPartirDe": "crianca", "racas": ["Goblin", "Trog"] }
   ],

@@ -9,6 +9,24 @@ import { normalizar } from "./regras.js";
 const GRUPOS_DE_RACAS = { suraggel: ["aggelus", "sulfure"] };
 
 /**
+ * Poderes de raça de outras raças que estas raças também podem escolher (tabela "Poderes de Raça").
+ * Nome do poder sem o complemento: "Entre as Pernas" vale por "Entre as Pernas (Hynne)". Os compêndios
+ * têm uma versão por raça (mesmo texto); só uma aparece, a primeira encontrada.
+ * Familiar de Água e Familiar de Fogo são poderes do construtor (scripts/dados.js), com a raça no subtipo.
+ */
+export const PODERES_DE_OUTRAS_RACAS = {
+	"Drigg": ["Entre as Pernas", "Faro Aprimorado"],
+	"Elfo-do-Gelo": ["Arquearia Élfica"],
+	"Khelk'kar": ["Fúria Aterrorizante"],
+	"Lâmia": ["Estirpe Arcana", "Herança Erudita"],
+	"Manotauro": ["Cascos Poderosos", "Marrada Poderosa"],
+	"Salamandra": ["Magia Ofídica"],
+	"Vampiro": ["Citadino"]
+};
+
+const nomeBase = (nome) => normalizar(nome).replace(/\s*\([^)]*\)\s*$/, "").trim();
+
+/**
  * Formas de nome pelas quais um subtipo pode se referir à raça:
  * "Nagah (Fêmea)" → "nagah"; "Moreau - Herança do Lobo" → "moreau do lobo" e "moreau".
  */
@@ -32,23 +50,46 @@ function indice(dados) {
 	if (cache.has(dados)) return cache.get(dados);
 	const conhecidas = new Set(Object.keys(GRUPOS_DE_RACAS));
 	for (const r of dados.racas ?? []) for (const f of formasDaRaca(r.name)) conhecidas.add(f);
-	const idx = { conhecidas };
+	// poderes de outras raças: forma da raça → nomes base; e a versão escolhida de cada nome (a primeira
+	// versão racial geral nos dados: "Entre as Pernas (Hynne)" antes da do goblin)
+	const extras = new Map();
+	for (const [raca, nomes] of Object.entries(PODERES_DE_OUTRAS_RACAS)) extras.set(normalizar(raca), new Set(nomes.map(nomeBase)));
+	const procurados = new Set([...extras.values()].flatMap((s) => [...s]));
+	const versao = new Map();
+	for (const p of dados.poderes ?? []) {
+		if (p?.system?.tipo !== "geral" || !String(p.system?.subtipo ?? "").trim()) continue;
+		const base = nomeBase(p.name);
+		if (procurados.has(base) && !versao.has(base)) versao.set(base, p.uuid);
+	}
+	const idx = { conhecidas, extras, versao };
 	cache.set(dados, idx);
 	return idx;
 }
 
 /**
- * Raça a que o poder geral pertence (forma normalizada), ou null se não for um poder racial.
+ * Raças a que o poder geral pertence (formas normalizadas); vazio se não for um poder racial.
  * "Qareen de Luz" → "qareen de luz" não é raça, mas "qareen" é: o poder vale para qareen.
+ * Subtipo com várias raças separadas por vírgula ("Nagah, Salamandra"): vale para qualquer uma delas.
  */
-export function racaDoPoder(dados, poder) {
-	if (poder?.system?.tipo !== "geral") return null;
-	const s = normalizar(poder.system?.subtipo);
-	if (!s) return null;
+export function racasDoPoder(dados, poder) {
+	if (poder?.system?.tipo !== "geral") return [];
 	const { conhecidas } = indice(dados);
-	if (conhecidas.has(s)) return s;
-	const prefixo = /^(.+?)\s+d[aeo]s?\s+/.exec(s)?.[1];
-	return prefixo && conhecidas.has(prefixo) ? prefixo : null;
+	const racas = [];
+	for (const parte of String(poder.system?.subtipo ?? "").split(",")) {
+		const s = normalizar(parte);
+		if (!s) continue;
+		if (conhecidas.has(s)) racas.push(s);
+		else {
+			const prefixo = /^(.+?)\s+d[aeo]s?\s+/.exec(s)?.[1];
+			if (prefixo && conhecidas.has(prefixo)) racas.push(prefixo);
+		}
+	}
+	return racas;
+}
+
+/** Primeira raça a que o poder geral pertence, ou null se não for um poder racial. */
+export function racaDoPoder(dados, poder) {
+	return racasDoPoder(dados, poder)[0] ?? null;
 }
 
 /** Formas de nome da raça do personagem (inclui a raça base de variantes e grupos como Suraggel). */
@@ -69,7 +110,13 @@ function formasDoPersonagem(dados, raca) {
  * @param {object|string|null} raca  documento da raça, ou o nome; sem raça, nenhum poder racial aparece
  */
 export function poderRacialPermitido(dados, poder, raca) {
-	const dono = racaDoPoder(dados, poder);
-	if (!dono) return true;
-	return formasDoPersonagem(dados, raca).has(dono);
+	const donos = racasDoPoder(dados, poder);
+	if (!donos.length) return true;
+	const formas = formasDoPersonagem(dados, raca);
+	if (donos.some((d) => formas.has(d))) return true;
+	// poder de outra raça liberado para a raça do personagem (só uma versão de cada)
+	const { extras, versao } = indice(dados);
+	const base = nomeBase(poder.name);
+	if (versao.get(base) !== poder.uuid) return false;
+	return [...formas].some((f) => extras.get(f)?.has(base));
 }

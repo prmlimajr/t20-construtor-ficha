@@ -9,7 +9,7 @@ import { poderSelecionavel, fonteDe } from "./dados.js";
 import { MODULE_ID } from "./regras.js";
 import { lerFicha } from "./ficha-atual.js";
 import { poderRacialPermitido } from "./poderes-raciais.js";
-import { poderDistincaoPermitido, ehPoderDeDistincao, distincaoDoPoder, ehMarca } from "./distincoes.js";
+import { poderDistincaoPermitido, ehPoderDeDistincao, distincaoDoPoder, marcasDeAdmissao } from "./distincoes.js";
 import {
 	montarNivel, pendenciaNivel, montarPlano, variantesDe, classesParaSubir, vagasEfetivas, progressaoDe,
 	magiasDisponiveis, escolasEfetivas, conferirVagas, circuloDe, tiposDasVagas, internasAtivas, escolhaAtiva
@@ -118,7 +118,9 @@ export class EtapasNivel {
 			regrasPoderesClasse: this.dados.regrasPoderesClasse,
 			regrasClasses: this.dados.regrasClasses,
 			aumentoPorPatamar: this.aumentoPorPatamar ?? homebrewAumento(),
-			marcasDistincao: this.dados.poderes.filter((p) => p.substituto && p.distincao && ehMarca(p)),
+			// admissão: marcas do construtor e do compêndio "Distinções" (estas com a chave "Poderes" ligada)
+			marcasDistincao: marcasDeAdmissao(this.dados, this.dados.poderes, (p) => poderSelecionavel(this.dados, p)),
+			nomeDistincao: (p) => distincaoDoPoder(this.dados, p) ?? p.distincao ?? null,
 			// poderes de distinção: só para quem tem a marca, e para quem tem, sempre (mesmo com a chave
 			// "Poderes" do suplemento desligada: a marca foi posta na ficha pelo mestre)
 			selecionavel: (p) => (distincaoDoPoder(this.dados, p) || poderSelecionavel(this.dados, p))
