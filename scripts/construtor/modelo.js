@@ -25,6 +25,19 @@ import { OBJETIVO_POR_ID, PREFIXO_OBJETIVO, poderObjetivo, nomesPericiasDoSistem
 /** Categorias de tamanho, da menor para a maior (system.tracos.tamanho). */
 const TAMANHOS = ["min", "peq", "med", "gra", "eno", "col"];
 
+/**
+ * Redução de dano 5 da origem Criação dos Deuses (A Libertação de Valkaria): trevas para deus de energia
+ * positiva, luz para negativa; deus que canaliza ambas (ou fora da lista de deuses maiores): trevas, com a
+ * nota de que pode ser luz.
+ */
+export function reducaoPorEnergia(nomeEscolhido, divindades = []) {
+	const deus = String(nomeEscolhido).replace(/^Escolhido de\s+/i, "").split("/")[0].trim();
+	const energia = normalizar(divindades.find((d) => normalizar(d.nome) === normalizar(deus))?.energia ?? "");
+	if (energia === "positiva") return { resistencia: "trevas", valor: 5, anotacao: `${deus} (energia positiva): redução de trevas 5.` };
+	if (energia === "negativa") return { resistencia: "luz", valor: 5, anotacao: `${deus} (energia negativa): redução de luz 5.` };
+	return { resistencia: "trevas", valor: 5, anotacao: `${deus}: redução de trevas 5 ou de luz 5, à sua escolha (o construtor pôs trevas; troque no efeito se preferir luz).` };
+}
+
 export class ModeloConstrutor {
 	constructor(actor) {
 		this.actor = actor;
@@ -1006,6 +1019,9 @@ export class ModeloConstrutor {
 				addOrigem(o.def.poder);
 				(o.def.poderesExtras ?? []).forEach(addOrigem);
 				if (o.estado.amnPoder) addOrigem(o.estado.amnPoder);
+				// Criação dos Deuses: redução de dano 5 pela energia do deus escolhido
+				const p = o.def.rdPorEnergia && o.estado.amnPoder ? poder(this.dados, o.def.poder) : null;
+				if (p) ajustesRaciais[p.uuid] = { ...(ajustesRaciais[p.uuid] ?? {}), ...reducaoPorEnergia(o.estado.amnPoder, this.dados.divindades) };
 			}
 			itens.push(...this.itensDaOrigem(o.def, o.estado));
 		}

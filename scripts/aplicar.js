@@ -96,6 +96,8 @@ export function ajustarPoderRacial(data, ajuste) {
 		// Tamanho Menor (Idades Variadas): sobrepõe o tamanho da raça (prioridade maior que a dos poderes raciais)
 		data.effects.push(novoEfeito(data, [{ ...mudanca("system.tracos.tamanho", ajuste.tamanho, "override"), priority: 100 }]));
 	}
+	// +1 em um atributo escolhido (Habilidade de Herói), como o efeito dos Aumentos de Atributo do sistema
+	if (ajuste.atributo) data.effects.push(novoEfeito(data, [mudanca(`system.atributos.${ajuste.atributo}.value`, 1)]));
 	if (ajuste.nomesMagias?.length) {
 		for (const ef of data.effects) {
 			if (ef.system?.onuse && ef.system.abilityUse?.types?.includes("spell")) ef.system.abilityUse.names = [...ajuste.nomesMagias];

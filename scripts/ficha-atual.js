@@ -70,7 +70,9 @@ export function lerFicha(actor, { regrasClasses = {}, variantes = {} } = {}) {
 	// poderes de um grupo: pelo subtipo ("Grupo") ou pelo começo do nome ("Combinação: …", "Brado: …", "Ditame da …")
 	const contarGrupo = (grupo) => {
 		const g = normalizar(grupo).replace(/s$/, "");
-		return poderes.filter((p) => normalizar(p.system?.subtipo) === g || normalizar(nomeBase(p.name)).startsWith(g)).length;
+		// "três outros poderes de andarilho do horizonte": a marca da distinção (mesmo subtipo) não conta
+		return poderes.filter((p) => !/\(marca\)$/.test(normalizar(nomeBase(p.name)))
+			&& (normalizar(p.system?.subtipo) === g || normalizar(nomeBase(p.name)).startsWith(g))).length;
 	};
 	const prefixos = new Set(poderes.map((p) => normalizar(nomeBase(p.name))).filter((n) => n.includes(":")).map((n) => n.split(":")[0].trim()));
 

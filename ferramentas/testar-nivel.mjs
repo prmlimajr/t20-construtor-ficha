@@ -803,13 +803,13 @@ if (sup) {
 /* ---------- 4c. Distinções novas (distincoes.pdf): admissão pela marca e poderes ---------- */
 {
 	console.log("\nDistinções novas:");
-	const { comDistincoesDoConstrutor } = await import("../scripts/dados.js");
+	const { comDistincoesDoConstrutor, fonteDe } = await import("../scripts/dados.js");
 	const { poderDistincaoPermitido, ehPoderDeDistincao, ehMarca } = await import("../scripts/distincoes.js");
 	const dadosD = { ...dados, distincoes: comDistincoesDoConstrutor(null, doConstrutor) };
 	const variantes = variantesDe(progressao);
 	const ok = (cond, msg) => { if (conferir(cond, msg)) console.log(`  ✓ ${msg}`); };
 	const marcas = dados.poderes.filter((p) => p.substituto && p.distincao && ehMarca(p));
-	ok(marcas.map((m) => m.name).sort().join() === "Abraço da Chama (Marca),Comunhão Elétrica (Marca),Instinto Assassino (Marca)", "as três marcas novas");
+	ok(marcas.map((m) => m.name).sort().join() === "Abraço da Chama (Marca),Comunhão Elétrica (Marca),Flâmula do Libertador (Marca),Instinto Assassino (Marca),Presença Protetora (Marca),Traje das Sombras (Marca),Trilheiro (Marca),Voar é Viver (Marca)", "as oito marcas do construtor (três novas, duas de Fim dos Tempos, Cavaleiro Cerúleo e duas da Libertação de Valkaria)");
 	ok(["Gêmeo do Trovão", "Retalhador Panzajiri", "Senhor das Chamas"].every((d) => dados.poderes.filter((p) => p.distincao === d && !ehMarca(p)).length === 5), "cinco poderes em cada distinção");
 	const calcular = (a) => {
 		const ficha = lerFicha(a, { regrasClasses, variantes });
@@ -824,7 +824,7 @@ if (sup) {
 	a.reset();
 	let { r } = calcular(a);
 	const adm = r.escolhas.find((e) => e.id === "admissaoDistincao");
-	ok(adm?.opcional && adm.opcoes.length === 3, "subida de nível: admissão em distinção opcional, com as três marcas");
+	ok(adm?.opcional && adm.opcoes.length === 8, "subida de nível: admissão em distinção opcional, com as oito marcas");
 	ok(!r.poderesGerais.some((o) => o.doc.distincao), "sem a marca, os poderes da distinção não aparecem");
 	const poder = r.poderesClasse.find((o) => o.disponivel);
 	ok(!/Admissão/.test(pendenciaNivel(r, { poder, magias: [] }) ?? ""), "a admissão não é pendência");
@@ -843,6 +843,88 @@ if (sup) {
 	const dinamo = daDistincao.find((o) => o.nome === "Dínamo Vivo");
 	ok(!dinamo.disponivel && /Reflexos/.test(dinamo.motivo), `Dínamo Vivo exige treinado em Reflexos e Vontade (${dinamo.motivo})`);
 	ok(!daDistincao.find((o) => o.nome === "Super Choque").disponivel, "Super Choque exige Escudo Cintilante e Salto Trovejante");
+
+	// Distinções de Fim dos Tempos (Cavaleiro da Redenção, Vigilante Mascarado): admissão, poderes e efeitos
+	const admitir = async (classe, nomeMarca) => {
+		const ator = novoAtor(classe, []);
+		ator.items.find((i) => i.type === "classe").system.niveis = 1;
+		ator.reset();
+		const { r: r1 } = calcular(ator);
+		const m = r1.escolhas.find((e) => e.id === "admissaoDistincao").opcoes.find((o) => o.doc.name === nomeMarca).doc;
+		const p1 = r1.poderesClasse.find((o) => o.disponivel);
+		await aplicarNivel(ator, montarPlano(r1, { classeId: ator.items.find((i) => i.type === "classe").id, poder: p1, selecoes: { admissaoDistincao: m.uuid }, magias: [] }));
+		return { ator, r: calcular(ator).r };
+	};
+	const motivos = (lista) => lista.map((o) => `${o.nome}: ${o.disponivel ? "disponível" : o.motivo}`).join(" | ");
+
+	const vig = await admitir("Ladino", "Traje das Sombras (Marca)");
+	const traje = vig.ator.items.find((i) => nomeBase(i.name) === "Traje das Sombras (Marca)");
+	const mudTraje = traje.effects.flatMap((e) => e.system?.changes ?? []);
+	ok(traje.system.rolltags?.join() === "VigilanteMascarado" && mudTraje.some((c) => c.key === "system.pericias.furt.bonus" && c.value === "@VigilanteMascarado"),
+		"Traje das Sombras na ficha: rolltag e +1 em Furtividade/Intimidação por poder (efeito para ligar ao vestir o traje)");
+	const dosVig = vig.r.poderesGerais.filter((o) => o.doc.distincao === "Vigilante Mascarado");
+	ok(dosVig.length === 5, `com a marca, os cinco poderes do Vigilante Mascarado (${motivos(dosVig)})`);
+	const trevas = dosVig.find((o) => o.nome === "Cavaleiro das Trevas");
+	ok(!trevas.disponivel && /Furtividade|Intimida|Luta/.test(trevas.motivo), `Cavaleiro das Trevas exige os treinos (${trevas.motivo})`);
+	ok(dosVig.filter((o) => o.nome !== "Cavaleiro das Trevas").every((o) => !o.disponivel), "os demais poderes do Vigilante exigem Cavaleiro das Trevas");
+
+	const red = await admitir("Paladino", "Presença Protetora (Marca)");
+	const dosRed = red.r.poderesGerais.filter((o) => o.doc.distincao === "Cavaleiro da Redenção");
+	ok(dosRed.length === 5, `com a marca, os cinco poderes do Cavaleiro da Redenção (${motivos(dosRed)})`);
+	const escudo = dosRed.find((o) => o.nome === "Escudo Redentor");
+	ok(!escudo.disponivel && /Thyatis|Égide|Diplomacia/.test(escudo.motivo), `Escudo Redentor exige Égide Sagrada, treinos e devoção a Thyatis (${escudo.motivo})`);
+	const palavras = dados.poderes.find((p) => p.name === "Palavras Redentoras");
+	ok(palavras?.magiasConcedidas?.join() === "Escudo da Fé,Tranquilidade" && palavras.atributoMagias === "car", "Palavras Redentoras ensina Escudo da Fé e Tranquilidade (Carisma)");
+	ok(fonteDe(dadosD, palavras) === "Fim dos Tempos", "os poderes trazem o livro (Fim dos Tempos)");
+	const lido = (n) => lerPreRequisito(dados.poderes.find((p) => p.name === n));
+	const lEscudo = lido("Escudo Redentor"), lTrevas = lido("Cavaleiro das Trevas");
+	const pericias = (l) => l.condicoes.flatMap((c) => c.tipo === "todas" ? c.condicoes : [c]).filter((c) => c.tipo === "pericia").map((c) => c.pericia).join();
+	ok(!lEscudo.naoReconhecidos.length && pericias(lEscudo) === "dipl,luta,vont" && lEscudo.condicoes.some((c) => c.tipo === "devotoDe" && c.deus === "thyatis"),
+		"pré-requisitos lidos: \"treinado em Diplomacia, Luta e Vontade\" (lista continua após a vírgula) e \"devoto de Thyatis\"");
+	ok(!lTrevas.naoReconhecidos.length && pericias(lTrevas) === "furt,inti,luta", "pré-requisitos lidos: \"treinado em Furtividade, Intimidação e Luta\"");
+
+	// Cavaleiro Cerúleo (Promessas Sopradas na Brisa)
+	const cer = await admitir("Cavaleiro", "Voar é Viver (Marca)");
+	const dosCer = cer.r.poderesGerais.filter((o) => o.doc.distincao === "Cavaleiro Cerúleo");
+	ok(dosCer.length === 5, `com a marca, os cinco poderes do Cavaleiro Cerúleo (${motivos(dosCer)})`);
+	ok(dosCer.every((o) => !o.disponivel), "no 2º nível, nenhum poder do Cavaleiro Cerúleo está disponível (todos dependem de Carga de Cavalaria/Investida Cerúlea)");
+	const investida = dosCer.find((o) => o.nome === "Investida Cerúlea");
+	ok(/Carga de Cavalaria/.test(investida.motivo), `Investida Cerúlea exige Carga de Cavalaria (${investida.motivo})`);
+	const lProteger = lido("Proteger Sempre"), lAcro = lido("Acrobacia Aérea");
+	ok(!lProteger.naoReconhecidos.length && pericias(lProteger) === "refl" && !lAcro.naoReconhecidos.length && pericias(lAcro) === "acro",
+		"pré-requisitos lidos: Proteger Sempre (Reflexos, Investida Cerúlea) e Acrobacia Aérea (Acrobacia, Investida Cerúlea)");
+	const acro = dados.poderes.find((p) => p.name === "Acrobacia Aérea");
+	ok(acro?.effects.some((e) => e.system.changes.some((c) => c.key === "system.attributes.defesa.bonus" && c.value === "@CavaleiroCeruleo - 1")), "Acrobacia Aérea: +1 na Defesa por poder da distinção (efeito para ligar)");
+	ok(fonteDe(dadosD, acro) === "Promessas Sopradas na Brisa", "os poderes trazem o livro (Promessas Sopradas na Brisa)");
+
+	// A Libertação de Valkaria: Andarilho do Horizonte e Cavaleiro Libertador
+	const and = await admitir("Caçador", "Trilheiro (Marca)");
+	const dosAnd = and.r.poderesGerais.filter((o) => o.doc.distincao === "Andarilho do Horizonte");
+	ok(dosAnd.length === 5, `com a marca, os cinco poderes do Andarilho do Horizonte (${motivos(dosAnd)})`);
+	ok(lerFicha(and.ator).contarGrupo("andarilho do horizonte") === 0, "a marca não conta como \"outro poder de andarilho do horizonte\" (Domínio Planar pede três)");
+	const dominio = dados.poderes.find((p) => p.name === "Domínio de Terreno");
+	ok(podeRepetir(dominio.system.description.value), "Domínio de Terreno pode ser escolhido outras vezes");
+	ok(dados.poderes.find((p) => p.name === "Domínio Planar")?.magiasConcedidas?.join() === "Salto Dimensional" && dados.poderes.find((p) => p.name === "Já Vi de Tudo")?.magiasConcedidas?.join() === "Suporte Ambiental",
+		"Domínio Planar ensina Salto Dimensional e Já Vi de Tudo, Suporte Ambiental");
+	const lib = await admitir("Paladino", "Flâmula do Libertador (Marca)");
+	const dosLib = lib.r.poderesGerais.filter((o) => o.doc.distincao === "Cavaleiro Libertador");
+	ok(dosLib.length === 5, `com a marca, os cinco poderes do Cavaleiro Libertador (${motivos(dosLib)})`);
+	const inspirar = dosLib.find((o) => o.nome === "Inspirar Bravura");
+	ok(!inspirar.disponivel && /Valkaria|Diplomacia|Car/.test(inspirar.motivo), `Inspirar Bravura exige Car 2, Diplomacia e devoção a Valkaria (${inspirar.motivo})`);
+	const { escolhaDoPoder: escolhaNivel } = await import("../scripts/afinidade.js");
+	const heroi = escolhaNivel("Habilidade de Herói", null);
+	ok(heroi?.opcoes.length === 6 && heroi.opcoes.find((o) => o.nome === "Carisma")?.ajuste?.atributo === "car", "Habilidade de Herói pede o atributo (seis opções)");
+	const { ajustarPoderRacial } = await import("../scripts/aplicar.js");
+	const dataHeroi = { name: "Habilidade de Herói", img: "", effects: [], system: { description: { value: "" } } };
+	ajustarPoderRacial(dataHeroi, { atributo: "car" });
+	ok(dataHeroi.effects.some((e) => e.system.changes.some((c) => c.key === "system.atributos.car.value" && c.value === 1)), "Habilidade de Herói: +1 no atributo escolhido, como os Aumentos de Atributo");
+	ok(fonteDe(dadosD, dominio) === "A Libertação de Valkaria", "os poderes trazem o livro (A Libertação de Valkaria)");
+	const escolhidos = dados.poderes.filter((p) => /^Escolhido de /.test(p.name));
+	ok(escolhidos.length === 23 && escolhidos.every((p) => p.system.tipo === "geral"), `Escolhido dos Deuses: 23 poderes gerais, um por deus (${escolhidos.length})`);
+	ok(dados.poderes.find((p) => p.name === "Escolhido de Aharadak")?.system.subtipo === "Tormenta", "Escolhido de Aharadak conta como poder da Tormenta");
+	if (process.argv.includes("-v")) for (const n of ["Escudo Redentor", "Provocação Flamejante", "Cavaleiro das Trevas", "Criatura da Noite (Vigilante Mascarado)", "Investida Cerúlea", "Acrobacia Aérea", "Criar o Firmamento", "Nuvem de Aço", "Proteger Sempre", "Domínio de Terreno", "Domínio Planar", "Explorador do Horizonte", "Já Vi de Tudo", "Lá Onde Não Há Horizonte", "Inspirar Bravura", "Campeão da Deusa", "Desafiar o Perigo", "Habilidade de Herói", "Por Valkaria!", "Escolhido de Khalmyr"]) {
+		console.log(`    pré-requisito de ${n}:`, JSON.stringify(lerPreRequisito(dados.poderes.find((p) => p.name === n))));
+	}
 }
 
 /* ---------- 4d. Admissão também nas distinções do compêndio "Distinções" do suplemento ---------- */
@@ -866,7 +948,7 @@ if (sup) {
 	const doConstrutorSo = marcasDeAdmissao(dadosD, dados.poderes, () => false);
 	ok(todas.some((m) => m.name === "Tirar Leite de Pedra (Marca)") && todas.some((m) => m.name === "Comunhão Elétrica (Marca)"), `marcas do suplemento e do construtor juntas (${todas.length})`);
 	ok(new Set(todas.map((m) => m.name)).size === todas.length, "sem marcas repetidas");
-	ok(doConstrutorSo.length === 3, "com a chave \"Poderes\" do suplemento desligada, só as três do construtor");
+	ok(doConstrutorSo.length === 8, "com a chave \"Poderes\" do suplemento desligada, só as oito do construtor");
 
 	const calcular = (a) => {
 		const ficha = lerFicha(a, { regrasClasses, variantes });

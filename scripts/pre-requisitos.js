@@ -130,6 +130,9 @@ function condicao(clausula, ctx) {
 		// maior × menor não é verificável pela ficha (só o nome do deus)
 		return { tipo: "devoto", exceto, texto: c, ...(/deus (?:maior|menor)/.test(n) ? { ressalva: c } : {}) };
 	}
+	// "devoto de Thyatis": a divindade da ficha (como "druida de Tenebra"); só um nome,
+	// não descrições ("devoto de uma divindade que canalize energia positiva" segue como aviso)
+	if ((m = /^devot[oa] de (?!uma?\s|qualquer\s|algum)([^\s]+(?: [^\s]+)?)$/.exec(n))) return { tipo: "devotoDe", deus: m[1], texto: c };
 	if ((m = /^lancar magias de (\d)[ºo°]? circulo$/.exec(n))) return { tipo: "circulo", min: Number(m[1]), texto: c };
 	if ((m = /^(?:(\w+)\s+)?outros?\s+poder(?:es)?\s+da tormenta$/.exec(n)) || (m = /^outro poder de (tormenta)$/.exec(n))) {
 		const min = m[1] ? NUMEROS[m[1]] ?? Number(m[1]) : 1;
@@ -176,10 +179,15 @@ function condicao(clausula, ctx) {
 export function interpretarPreRequisito(texto, ctx = {}) {
 	const condicoes = [];
 	const naoReconhecidos = [];
+	// depois de "treinado em ...", as cláusulas seguintes podem continuar a lista de perícias
+	// ("treinado em Diplomacia, Luta e Vontade")
+	let emTreino = false;
 	for (const cl of clausulas(String(texto ?? ""))) {
-		const cond = condicao(cl, ctx);
+		const continuacao = emTreino ? condicao(`treinado em ${cl}`, ctx) : null;
+		const cond = continuacao ? { ...continuacao, texto: cl } : condicao(cl, ctx);
 		if (cond) condicoes.push(cond);
 		else naoReconhecidos.push(cl);
+		emTreino = Boolean(continuacao) || (Boolean(cond) && /^treinad[oa]s?\s+(?:em|na|no)\s/i.test(cl));
 	}
 	return { texto: String(texto ?? ""), condicoes, naoReconhecidos };
 }

@@ -789,6 +789,52 @@ if (sup) {
 	console.log("  ✓ Futura Lenda: desmarcar o benefício ou trocar de classe limpa o poder");
 }
 
+/* ---------- Origem Criação dos Deuses (A Libertação de Valkaria): espírito, RD pela energia e o Escolhido ---------- */
+{
+	console.log("\nCriação dos Deuses:");
+	const c = CENARIOS[0];
+	const dados = await dadosCom(c.config);
+	const wiz = new ConstrutorFicha(ator("Criacao"));
+	await wiz._prepareContext();
+	wiz.estado = mergeObject(wiz.estado, c.estado(dados));
+	wiz.estado.periciasClasse = periciasDaClasse(wiz, 2);
+	wiz.estado.origens.principal = { nome: "Criação dos Deuses", beneficios: [], grupos: {}, escolhasPoder: {}, itens: {}, amnPericia: "", amnPoder: "" };
+	const passoOrigem = wiz.passos().find((p) => p.id === "origem" && p.sub === "principal");
+	conferir(/deus que o criou/.test(wiz.pendencia(passoOrigem) ?? ""), `sem o deus escolhido, a origem fica pendente (${wiz.pendencia(passoOrigem)})`);
+	const info = (await wiz.ctxOrigem("principal")).info;
+	const lista = info?.mundana?.escolhaPoder?.lista ?? "";
+	wiz.slideout = { campo: "origens.principal.amnPoder", lista, titulo: "x", foco: "", filtro: "" };
+	const opcoes = wiz.opcoesSlideout(lista).map((o) => o.valor);
+	conferir(opcoes.length === 23 && opcoes.includes("Escolhido de Khalmyr"), `a escolha lista os 23 Escolhidos (${opcoes.length})`);
+	const comDeus = (nome) => {
+		wiz.estado.origens.principal.amnPoder = nome;
+		const pl = wiz.plano();
+		const nomes = pl.gruposPoderes.flatMap((g) => g.poderes.map((p) => `${g.prefixo} - ${p.name}`));
+		const origem = poder(dados, "Criação dos Deuses");
+		return { nomes, ajuste: pl.ajustesRaciais?.[origem.uuid] ?? null, origem };
+	};
+	const k = comDeus("Escolhido de Khalmyr");
+	conferir(k.nomes.includes("O - Criação dos Deuses") && k.nomes.includes("O - Escolhido de Khalmyr"), `na ficha: a origem e o Escolhido (${k.nomes.join(", ")})`);
+	conferir(wiz.pendencia(passoOrigem) === null, `com o deus escolhido, sem pendência (${wiz.pendencia(passoOrigem)})`);
+	conferir(k.ajuste?.resistencia === "trevas" && k.ajuste.valor === 5, `Khalmyr (energia positiva): redução de trevas 5 (${JSON.stringify(k.ajuste)})`);
+	conferir(k.origem.effects.some((e) => e.system.changes.some((x) => x.key === "system.detalhes.tipo" && x.value === "esp")), "a origem torna o personagem um espírito");
+	const t = comDeus("Escolhido de Tenebra");
+	conferir(t.ajuste?.resistencia === "luz", `Tenebra (energia negativa): redução de luz 5 (${JSON.stringify(t.ajuste)})`);
+	const n = comDeus("Escolhido de Nimb");
+	conferir(n.ajuste?.resistencia === "trevas" && /escolha/.test(n.ajuste.anotacao), `Nimb (as duas energias): trevas, com a nota da escolha (${JSON.stringify(n.ajuste)})`);
+	const criados = [];
+	const atorCriacao = {
+		...ator("CriacaoFicha"), system: { detalhes: {}, attributes: {} },
+		update: async () => {}, setFlag: async () => {}, unsetFlag: async () => {},
+		createEmbeddedDocuments: async (tipo, lista) => { criados.push(...lista); return lista.map((d) => ({ ...d, update: async () => {} })); }
+	};
+	await aplicarNaFicha(atorCriacao, wiz.plano(), dados);
+	const naFicha = criados.find((i) => /Criação dos Deuses$/.test(i.name));
+	const chaves = (naFicha?.effects ?? []).flatMap((e) => (e.system?.changes ?? e.changes ?? []).map((x) => `${x.key}=${x.value}`));
+	conferir(chaves.includes("system.detalhes.tipo=esp") && chaves.includes("system.tracos.resistencias.trevas.bonus=5"), `na ficha: espírito e redução de trevas 5 (${chaves.join(", ")})`);
+	conferir(criados.some((i) => /Lembrança do plano natal/.test(i.name)), `na ficha: a lembrança do plano natal (${criados.map((i) => i.name).join(", ")})`);
+}
+
 /* ---------- Aspirante a Herói (Atlas de Arton, Deheon): +1 num atributo, como Aumento de Atributo ---------- */
 if (sup) {
 	const c = CENARIOS.find((x) => x.nome.includes("Futura Lenda"));
@@ -1037,6 +1083,30 @@ if (sup) {
 	conferir(poderes.every((p) => p.exclusivo && p.system.subtipo === "Khelk'kar"), "as habilidades são exclusivas da raça");
 	const devotos = dados.divindades.filter((d) => d.devotos?.racas?.includes("Khelk'kar")).map((d) => d.nome).sort().join(", ");
 	conferir(devotos === "Kallyadranoch, Megalokk", `devotos (deuses maiores): ${devotos}`);
+}
+
+/* ---------- Naidora: raça nova do construtor (Promessas Sopradas na Brisa) ---------- */
+{
+	console.log("\nNaidora:");
+	const dados = await dadosCom({});
+	const raca = dados.racas.find((r) => r.name === "Naidora");
+	conferir(raca?.substituto && !raca.varianteDe && raca.fonteLivro === "Promessas Sopradas na Brisa", "a raça Naidora está na lista, como raça nova do construtor");
+	const at = raca?.system.atributos ?? {};
+	conferir(at.des === 2 && at.car === 1 && at.con === -1 && at.for === 0 && at.int === 0 && at.sab === 0, "atributos: Des +2, Car +1, Con –1");
+	const w = new ConstrutorFicha(ator("Naidora"));
+	await w._prepareContext();
+	w.render = () => {};
+	w.definirCampo("raca", raca.uuid);
+	const poderes = w.poderesDaRaca().map((x) => x.poder);
+	const nomes = poderes.map((p) => p.name);
+	conferir(nomes.length === 3 && ["Alma das Nuvens", "Asas Emplumadas", "Sentidos Élficos"].every((n) => nomes.includes(n)), `habilidades: Alma das Nuvens, Asas Emplumadas e Sentidos Élficos (${nomes.join(", ")})`);
+	conferir(!poderes.find((p) => p.name === "Sentidos Élficos")?.substituto, "Sentidos Élficos é a habilidade do elfo do sistema");
+	const asas = poderes.find((p) => p.name === "Asas Emplumadas")?.effects.flatMap((e) => e.system.changes) ?? [];
+	conferir(asas.some((c) => c.key === "system.attributes.movement.fly.base" && c.value === 12) && asas.some((c) => c.key === "system.attributes.defesa.bonus" && c.value === 2) && asas.some((c) => c.key === "system.pericias.refl.bonus" && c.value === 2),
+		"Asas Emplumadas: ao usar (1 PM), voo 12m e +2 na Defesa e em Reflexos");
+	const devotos = dados.divindades.filter((d) => d.devotos?.racas?.includes("Naidora")).map((d) => d.nome).sort().join(", ");
+	conferir(devotos === "Hyninn, Kallyadranoch, Nimb", `devotos: ${devotos}`);
+	conferir(dados.idades.longevidade.some((l) => l.multiplicador === 5 && l.racas.includes("Naidora")), "longevidade x5");
 }
 
 /* ---------- Chassi Palha do golem (Ameaças de Arton): material novo, com magia ---------- */

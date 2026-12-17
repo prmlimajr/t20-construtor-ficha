@@ -202,7 +202,7 @@ async function carregar() {
 			.sort((a, b) => ordenar(a.doc, b.doc)),
 		estruturaLoja: ESTRUTURA_LOJA,
 		regrasClasses: { ...regrasClasses, ...sup.regrasClasses },
-		origens: [...(origens.origens ?? []), ...(sup.origensMundanas ?? [])],
+		origens: [...(origens.origens ?? []), ...(sup.origensMundanas ?? []), ...ORIGENS_DO_CONSTRUTOR],
 		origensRegionais: comOrigensDoConstrutor(sup.origensRegionais ?? regionais.origens ?? [], doConstrutor),
 		divindades: sup.divindades ?? divindades.divindades ?? [],
 		/** Conteúdo vindo dos Suplementos de Arton: uuid → nome do compêndio. */
@@ -329,6 +329,17 @@ const ORDENS_GUIAS = {
  */
 const distincao = (nomeDistincao, tag, nome, descricao, extra = {}) => ({
 	nome, tipo: "distincao", subtipo: nomeDistincao, distincao: nomeDistincao, rolltags: [tag], descricao, ...extra
+});
+
+/**
+ * Poder geral "Escolhido dos Deuses" (A Libertação de Valkaria): um poder por deus, "Escolhido de <deus>".
+ * A origem Criação dos Deuses dá o do deus escolhido (ORIGENS_DO_CONSTRUTOR).
+ */
+const escolhido = (deus, beneficio, extra = {}) => ({
+	nome: `Escolhido de ${deus}`, tipo: "geral", subtipo: "Destino", fonteLivro: "A Libertação de Valkaria",
+	img: "icons/magic/holy/angel-wings-gray.webp",
+	descricao: `<p><em>Escolhido dos Deuses.</em> Escolha um deus maior. Você recebe os traços de aparência e o benefício listado para o deus que o escolheu.</p>${beneficio}<p><em>Pré-requisito:</em> origem Criação dos Deuses ou ter prestado um serviço de grande importância que tenha atraído a atenção do deus escolhido.</p>`,
+	...extra
 });
 
 /** Vulnerabilidade a um tipo de dano (marcas do Gêmeo do Trovão e do Senhor das Chamas). */
@@ -684,6 +695,235 @@ const PODERES_DO_CONSTRUTOR = [
 	distincao("Senhor das Chamas", "SenhorDasChamas", "Obliterar", "<p><em>A chama mais intensa pode queimar absolutamente qualquer coisa.</em></p><p>Quando causa dano de fogo, você pode gastar PM para aumentar esse dano. Cada PM gasto aumenta o dano em um dado extra do mesmo tipo, limitado pela quantidade de poderes da distinção que possui. Você também pode gastar +1 PM para ignorar redução de fogo e +3 PM para ignorar imunidade a fogo. <em>Pré-requisitos:</em> Labaredas.</p>", {
 		img: "icons/magic/fire/beam-strike-whip-red.webp"
 	}),
+	// ---------- Distinções de Fim dos Tempos (apêndice; SDD/fontes/redencao-vingador.pdf) ----------
+	// Os requisitos de admissão ficam em data/admissoes.json (pela marca). @Tag conta a marca e os poderes:
+	// "cada poder da distinção" = @Tag - 1; "cada outro poder" = @Tag - 2.
+	// Cavaleiro da Redenção
+	distincao("Cavaleiro da Redenção", "CavaleiroDaRedencao", "Presença Protetora (Marca)", "<p><em>Qualquer aliado se sente mais seguro nas proximidades de um Cavaleiro da Redenção.</em></p><p>O efeito de sua Égide Sagrada se estende para aliados em alcance curto (e não apenas adjacentes).</p>", {
+		img: "systems/tormenta20/icons/classes/paladino.webp", fonteLivro: "Fim dos Tempos"
+	}),
+	distincao("Cavaleiro da Redenção", "CavaleiroDaRedencao", "Escudo Redentor", "<p><em>O Cavaleiro da Redenção está sempre pronto a servir como escudo para seus aliados, permitindo que vivam mais tempo para se redimir.</em></p><p>Quando um aliado dentro do efeito de sua Égide Sagrada se torna alvo de um ataque ou efeito hostil, você pode gastar 2 PM para proteger esse aliado usando seu próprio escudo. Apenas contra este ataque ou efeito, o aliado aplica quaisquer bônus que seu escudo forneça na Defesa, em testes de resistência e em redução de dano (isso conta como um benefício do poder, não de equipamento). Além disso, se o aliado sofrer dano desse ataque ou efeito, você sofre metade do dano no lugar dele. <em>Pré-requisitos:</em> treinado em Diplomacia, Luta e Vontade, Égide Sagrada, devoto de Thyatis.</p>", {
+		img: "systems/tormenta20/icons/classes/paladino.webp", fonteLivro: "Fim dos Tempos", ativacao: ativacao("reaction", 2)
+	}),
+	distincao("Cavaleiro da Redenção", "CavaleiroDaRedencao", "Conceder Segunda Chance", "<p><em>Viver a redenção não é o bastante. Cabe ao Cavaleiro dividi-la com os outros.</em></p><p>Uma vez por rodada, quando um aliado em alcance curto falha em um teste, você pode gastar 2 PM para que esse aliado role novamente esse teste. Para cada dois outros poderes de Cavaleiro da Redenção, você pode usar este poder uma vez adicional por rodada (mas não no mesmo teste). <em>Pré-requisito:</em> Escudo Redentor.</p>", {
+		img: "systems/tormenta20/icons/classes/paladino.webp", fonteLivro: "Fim dos Tempos", ativacao: ativacao("reaction", 2)
+	}),
+	distincao("Cavaleiro da Redenção", "CavaleiroDaRedencao", "Palavras Redentoras", "<p><em>A maior arma de um Cavaleiro da Redenção é uma palavra amiga.</em></p><p>Você aprende e pode lançar <em>Escudo da Fé</em> e <em>Tranquilidade</em> (atributo-chave Carisma). <em>Pré-requisito:</em> Escudo Redentor.</p>", {
+		img: "systems/tormenta20/icons/classes/paladino.webp", fonteLivro: "Fim dos Tempos",
+		magias: ["Escudo da Fé", "Tranquilidade"], atributoMagias: "car"
+	}),
+	distincao("Cavaleiro da Redenção", "CavaleiroDaRedencao", "Provocação Flamejante", "<p><em>A ira de Thyatis recai sobre os tolos que ousam ameaçar os aliados do Cavaleiro da Redenção.</em></p><p>Quando um inimigo passa no teste de Vontade contra sua Provocação Petulante, você pode gastar 1 PM para causar 2d6 pontos de dano de fogo nele. Para cada outro poder de Cavaleiro da Redenção que possui, você pode gastar +1 PM para aumentar esse dano em +2d6. <em>Pré-requisitos:</em> Escudo Redentor, Provocação Petulante.</p>", {
+		img: "icons/magic/fire/beam-strike-whip-red.webp", fonteLivro: "Fim dos Tempos"
+	}),
+	distincao("Cavaleiro da Redenção", "CavaleiroDaRedencao", "Revoada da Fênix", "<p><em>Da mesma forma que a ave flamejante desce majestosa dos céus, o Cavaleiro da Redenção chega no momento certo para proteger seus aliados.</em></p><p>Uma vez por rodada, você pode gastar 2 PM para receber uma ação de movimento adicional, que só pode ser usada para se deslocar em direção a um aliado. <em>Pré-requisito:</em> Escudo Redentor.</p>", {
+		img: "icons/magic/fire/barrier-wall-flame-ring-yellow.webp", fonteLivro: "Fim dos Tempos", ativacao: ativacao("free", 2)
+	}),
+
+	// Vigilante Mascarado
+	distincao("Vigilante Mascarado", "VigilanteMascarado", "Traje das Sombras (Marca)", "<p><em>O vigilante mascarado oculta sua identidade com um traje especial, facilmente reconhecível por seus inimigos.</em></p><p>Escolha uma armadura ou item de vestuário. O item escolhido se torna seu traje das sombras. Enquanto o estiver vestindo, você recebe +1 em Furtividade e Intimidação. Além disso, se o item impuser uma penalidade de armadura, essa penalidade diminui em –1. Esses benefícios aumentam em +1 para cada poder de vigilante mascarado que você possuir. Se perder seu traje, você pode criar outro com um dia de trabalho e o gasto de T$ 100.</p><p><strong>Por Trás da Máscara.</strong> As habilidades de um vigilante mascarado dependem de sua identidade secreta. Um número restrito de pessoas (em geral, de uma a três) pode conhecer a verdadeira identidade do vigilante, mas não mais do que isso. Uma vez que o segredo seja descoberto por muita gente, o mistério ao redor desta figura sinistra começa a se desvanecer e os criminosos notam que não têm tanto motivo para temê-lo.</p><p>Se o vigilante for desmascarado publicamente, se sua identidade for divulgada ou se um número muito grande de pessoas (a critério do mestre) passar a conhecer seu segredo, ele perde todos os bônus da marca da distinção e não pode usar nenhum poder da distinção. Para recuperar tudo isso, o vigilante deve estabelecer uma nova identidade secreta ou de alguma forma “provar” que o segredo revelado era falso. Em termos de regras, o vigilante deve passar pela admissão mais uma vez, apenas pulando a etapa de ser motivado a combater o crime. Se estiver desmentindo a identidade revelada (em vez de criar uma persona nova), ele não precisa confeccionar um novo traje de sombras ou desenvolver uma nova técnica marcante. Contudo, precisa achar uma maneira de fazer o público acreditar que a revelação anterior era falsa.</p><p>Em tempo: nenhum vigilante mascarado revela sua identidade a seus companheiros de grupo (no máximo talvez escolhendo um deles para conhecer a verdade). Isso porque invariavelmente será visto perto deles muitas vezes. Qualquer vilão inteligente poderia notar esse padrão e vasculhar as mentes dos outros aventureiros para descobrir a verdade, fazendo com que o vigilante perdesse os poderes.</p>", {
+		img: "icons/magic/perception/silhouette-stealth-shadow.webp", fonteLivro: "Fim dos Tempos",
+		// vale enquanto veste o traje: efeito para ligar na ficha (a redução da penalidade de armadura fica no texto)
+		efeitos: (img) => [efeitoAplicavel("Traje das Sombras", img, [
+			["system.pericias.furt.bonus", "@VigilanteMascarado"],
+			["system.pericias.inti.bonus", "@VigilanteMascarado"]
+		])]
+	}),
+	distincao("Vigilante Mascarado", "VigilanteMascarado", "Cavaleiro das Trevas", "<p><em>Vigilantes mascarados se sentem mais à vontade na escuridão.</em></p><p>Você recebe visão no escuro e pode usar Ataque Furtivo contra criaturas sob qualquer condição de medo, mesmo que elas não estejam desprevenidas ou sendo flanqueadas por você. Além disso, quando desfere um acerto crítico ou Ataque Furtivo contra uma criatura, você pode gastar 1 PM para ignorar a imunidade a acertos críticos e/ou ataques furtivos dela. <em>Pré-requisitos:</em> treinado em Furtividade, Intimidação e Luta, Ataque Furtivo.</p>", {
+		img: "icons/magic/perception/silhouette-stealth-shadow.webp", fonteLivro: "Fim dos Tempos",
+		efeitos: (img) => [efeitoSomar("Cavaleiro das Trevas", img, [["system.attributes.sentidos.value", "escuro"]])]
+	}),
+	// "(Vigilante Mascarado)": o Moreau (Morcego) de Ameaças de Arton tem um poder racial com o mesmo nome
+	distincao("Vigilante Mascarado", "VigilanteMascarado", "Criatura da Noite (Vigilante Mascarado)", "<p><em>Alguns vigilantes mascarados utilizam magia para imbuir seus trajes com poderes especiais. Outros foram mordidos por um animal mutante mágico.</em></p><p>Escolha uma das formas selvagens de druida (Tormenta20, p. 63) e um animal relacionado ao seu disfarce e à forma escolhida. Se estiver vestindo seu traje das sombras, você pode gastar uma ação completa e 3 PM para se transformar em uma versão humanoide desse animal. Você recebe os benefícios da forma selvagem escolhida, mas não assume completamente a forma do animal (e não recebe o bônus em Enganação). Para os demais efeitos, este poder funciona como a habilidade Forma Selvagem. Se possuir três poderes de vigilante mascarado, você pode gastar 6 PM para usar a versão aprimorada da forma escolhida e, se possuir cinco poderes de vigilante mascarado, pode gastar 10 PM para usar a versão superior. <em>Pré-requisitos:</em> Cavaleiro das Trevas, ter a imagem do animal estampada em seu traje.</p>", {
+		img: "icons/magic/perception/silhouette-stealth-shadow.webp", fonteLivro: "Fim dos Tempos", ativacao: ativacao("full", 3)
+	}),
+	distincao("Vigilante Mascarado", "VigilanteMascarado", "Mobilidade Urbana", "<p><em>O vigilante mascarado fica completamente à vontade em terreno urbano.</em></p><p>Se estiver em um ambiente urbano, você recebe +1 na Defesa e em Acrobacia, Atletismo, Furtividade, Investigação e Percepção. Esse bônus aumenta em +1 para cada outro poder de vigilante mascarado. Além disso, se estiver em terreno elevado (como em um telhado), você pode gastar 2 PM para fazer uma investida pulando sobre um oponente no chão. Faça um teste de Acrobacia para amortecer queda (Tormenta20, p. 115). Se passar, além dos efeitos normais da investida, para cada dado de dano de queda que você reduzir dessa forma, seu ataque causa +1d6 pontos de dano. <em>Pré-requisitos:</em> treinado em Acrobacia, Cavaleiro das Trevas.</p>", {
+		img: "icons/skills/movement/feet-winged-boots-glowing-yellow.webp", fonteLivro: "Fim dos Tempos",
+		// só em ambiente urbano: efeito para ligar na ficha. 1 + cada outro poder = @VigilanteMascarado - 1
+		efeitos: (img) => [efeitoAplicavel("Mobilidade Urbana (ambiente urbano)", img, [
+			["system.attributes.defesa.bonus", "@VigilanteMascarado - 1"],
+			["system.pericias.acro.bonus", "@VigilanteMascarado - 1"],
+			["system.pericias.atle.bonus", "@VigilanteMascarado - 1"],
+			["system.pericias.furt.bonus", "@VigilanteMascarado - 1"],
+			["system.pericias.inve.bonus", "@VigilanteMascarado - 1"],
+			["system.pericias.perc.bonus", "@VigilanteMascarado - 1"]
+		])]
+	}),
+	distincao("Vigilante Mascarado", "VigilanteMascarado", "Símbolo de Esperança", "<p><em>Para os cidadãos comuns de Valkaria, a visão de um vigilante mascarado é um alívio e uma bênção.</em></p><p>No início de uma cena, ou sempre que reduzir um inimigo a 0 PV com um ataque corpo a corpo, se estiver usando seu traje das sombras, você pode gastar 3 PM para inspirar seus aliados em alcance curto. Você e seus aliados recebem +2 na Defesa e em testes de resistência até o fim da cena. Além disso, a próxima habilidade que cada aliado usar nessa cena tem seu custo reduzido em –1 PM. <em>Pré-requisito:</em> Cavaleiro das Trevas.</p>", {
+		img: "icons/magic/perception/silhouette-stealth-shadow.webp", fonteLivro: "Fim dos Tempos",
+		ativacao: ativacao("free", 3), duracao: NA_CENA,
+		efeitos: (img) => [efeitoAplicavel("Símbolo de Esperança", img, [
+			["system.attributes.defesa.bonus", 2],
+			["system.modificadores.pericias.resistencia", 2]
+		])]
+	}),
+	distincao("Vigilante Mascarado", "VigilanteMascarado", "Vingador Sem Rosto", "<p><em>O maior tesouro de um vigilante mascarado é sua identidade secreta.</em></p><p>Você se torna imune a todas as formas de detecção de sua identidade secreta, incluindo perícias como Intuição e Percepção e magias como <em>Visão da Verdade</em>. Essa imunidade protege apenas sua identidade secreta; você ainda pode ser detectado por perícias e habilidades, mas isso nunca revelará sua identidade. A única forma de descobrir sua identidade secreta é arrancando sua máscara de seu traje das sombras enquanto você estiver inconsciente ou paralisado. <em>Pré-requisito:</em> Cavaleiro das Trevas.</p>", {
+		img: "icons/magic/perception/silhouette-stealth-shadow.webp", fonteLivro: "Fim dos Tempos"
+	}),
+	// ---------- Cavaleiro Cerúleo (Promessas Sopradas na Brisa; SDD/fontes/ceruleo.pdf) ----------
+	// Admissão em data/admissoes.json. @CavaleiroCeruleo conta a marca e os poderes: "cada outro poder" = @CavaleiroCeruleo - 2
+	distincao("Cavaleiro Cerúleo", "CavaleiroCeruleo", "Voar é Viver (Marca)", "<p><em>A liberdade dos cavaleiros cerúleos dá asas às suas montarias.</em></p><p>Se estiver montado, você pode gastar 1 PM para que sua montaria ganhe asas mágicas até o fim da cena. Uma montaria com essas asas fornece deslocamento de voo 12m (além de seus demais benefícios). Caso ela já forneça esse tipo de deslocamento, em vez disso seu deslocamento de voo aumenta em +6m.</p><p>Além disso, se já não seguia o Código de Honra (<em>Tormenta20</em>, p. 53), passa a segui-lo.</p>", {
+		img: "icons/creatures/abilities/wing-batlike-white-blue.webp", fonteLivro: "Promessas Sopradas na Brisa", ativacao: ativacao("move", 1), duracao: NA_CENA
+	}),
+	distincao("Cavaleiro Cerúleo", "CavaleiroCeruleo", "Investida Cerúlea", "<p><em>A primeira técnica de um cavaleiro cerúleo. Um oponente no chão é uma presa fácil para um ginete em plena velocidade.</em></p><p>Quando faz uma investida montada usando uma montaria voadora, você pode gastar 1 PM. Caso faça isso, seu movimento de subida não custa o dobro, você não precisa se mover em linha reta e não sofre a penalidade na Defesa pela investida. Além disso, recebe +1d8 na rolagem de dano com seu primeiro ataque nessa ação. Para cada dois outros poderes de cavaleiro cerúleo que você possuir, esse dado adicional de dano aumenta em um passo. <em>Pré-requisitos:</em> Carga de Cavalaria, um parceiro montaria.</p>", {
+		img: "icons/creatures/abilities/wing-batlike-white-blue.webp", fonteLivro: "Promessas Sopradas na Brisa",
+		// +1d8 no dano ao usar (1 PM); o aumento do dado a cada dois outros poderes fica por conta do jogador
+		efeitos: () => [efeitoAoUsar("Investida Cerúlea", "icons/svg/upgrade.svg", [["dano", "1d8"]], { custo: 1 })]
+	}),
+	distincao("Cavaleiro Cerúleo", "CavaleiroCeruleo", "Acrobacia Aérea", "<p><em>Manobras impossíveis podem ser feitas quando guiadas pelas asas de um coração puro.</em></p><p>Enquanto estiver em uma montaria voadora, você ignora a penalidade de armadura em Acrobacia e, se estiver de armadura pesada, recebe +1 na Defesa. Para cada outro poder de cavaleiro cerúleo que possuir, este bônus aumenta em +1. Você não pode usar esse poder se estiver sob efeito de uma condição de movimento. <em>Pré-requisitos:</em> treinado em Acrobacia, Investida Cerúlea.</p>", {
+		img: "icons/creatures/abilities/wing-batlike-white-blue.webp", fonteLivro: "Promessas Sopradas na Brisa",
+		// só em montaria voadora e de armadura pesada: efeito para ligar na ficha. 1 + cada outro poder = @CavaleiroCeruleo - 1
+		// (ignorar a penalidade de armadura em Acrobacia fica no texto)
+		efeitos: (img) => [efeitoAplicavel("Acrobacia Aérea (montaria voadora, armadura pesada)", img, [
+			["system.attributes.defesa.bonus", "@CavaleiroCeruleo - 1"]
+		])]
+	}),
+	distincao("Cavaleiro Cerúleo", "CavaleiroCeruleo", "Criar o Firmamento", "<p><em>Para um cavaleiro cerúleo, o céu é tudo acima do chão.</em></p><p>Quando faz um ataque corpo a corpo, você pode fazer um teste de Acrobacia (CD igual à Defesa do alvo, +5 para cada outra vez que tiver usado este poder neste turno); você recebe +2 neste teste se estiver em uma montaria voadora. Se passar, seu ataque conta como uma investida para todos os efeitos (mas você não precisa percorrer uma distância mínima). Se falhar, você perde 1 PM devido ao esforço. <em>Pré-requisito:</em> Acrobacia Aérea.</p>", {
+		img: "icons/creatures/abilities/wing-batlike-white-blue.webp", fonteLivro: "Promessas Sopradas na Brisa"
+	}),
+	distincao("Cavaleiro Cerúleo", "CavaleiroCeruleo", "Nuvem de Aço", "<p><em>Um cavaleiro cerúleo é tão resistente quanto ágil. Seu golpe é rápido como um raio e seus passos são tão densos como as nuvens que se movem no céu à espera de uma tempestade.</em></p><p>Enquanto estiver sobre uma montaria voadora, sempre que sofrer dano, você pode gastar 2 PM para fazer uma pirueta defensiva. Você faz um teste de Acrobacia, com uma penalidade –5 para cada outra vez que tiver usado este poder nesta rodada, e reduz o dano sofrido em um valor igual ao resultado deste teste. Além disso, se a regra de parceiros vulneráveis se aplicar a sua montaria (<em>Tormenta20</em>, p. 262), o dado rolado para determinar se ela é ferida ou morta aumenta em um passo. <em>Pré-requisito:</em> Investida Cerúlea.</p>", {
+		img: "icons/creatures/abilities/wing-batlike-white-blue.webp", fonteLivro: "Promessas Sopradas na Brisa", ativacao: ativacao("reaction", 2)
+	}),
+	distincao("Cavaleiro Cerúleo", "CavaleiroCeruleo", "Proteger Sempre", "<p><em>Sua presença impede os vis de alcançar os mais indefesos.</em></p><p>Quando você encerra seu turno adjacente a um ou mais aliados, esses aliados recebem +2 na Defesa e em Reflexos. Se um desses aliados for alvo de um efeito, você pode gastar 2 PM para trocar de lugar com ele e se tornar o alvo. Se fizer isso, você recebe RD 5 e +2 nos testes de resistência contra o efeito. A RD aumenta em +5 e o bônus em resistência aumenta em +1 para cada dois outros poderes de cavaleiro cerúleo que você possuir. Você não pode usar esse poder se estiver sob efeito de uma condição de movimento. <em>Pré-requisitos:</em> treinado em Reflexos, Investida Cerúlea.</p>", {
+		img: "icons/creatures/abilities/wing-batlike-white-blue.webp", fonteLivro: "Promessas Sopradas na Brisa", ativacao: ativacao("reaction", 2),
+		// nos aliados adjacentes ao fim do seu turno (aplicar nos alvos pelo card do chat)
+		efeitos: (img) => [efeitoAplicavel("Proteger Sempre", img, [
+			["system.attributes.defesa.bonus", 2],
+			["system.pericias.refl.bonus", 2]
+		])]
+	}),
+	// ---------- A Libertação de Valkaria, "Recompensas" (SDD/fontes/libertacao.pdf) ----------
+	// Andarilho do Horizonte. @AndarilhoDoHorizonte conta a marca e os poderes: "cada outro poder" = @Tag - 2
+	distincao("Andarilho do Horizonte", "AndarilhoDoHorizonte", "Trilheiro (Marca)", "<p><em>Seu conhecimento e suas experiências exploratórias tornaram estar em movimento uma necessidade, e você faz isso como ninguém.</em></p><p>Uma vez por rodada você pode percorrer 1,5m usando qualquer forma de deslocamento que possua. Esta habilidade exige liberdade de movimentos; você não pode usá-la se estiver de armadura pesada ou na condição imóvel.</p>", {
+		img: "icons/skills/movement/feet-winged-boots-glowing-yellow.webp", fonteLivro: "A Libertação de Valkaria"
+	}),
+	distincao("Andarilho do Horizonte", "AndarilhoDoHorizonte", "Domínio de Terreno", "<p><em>Outros exploradores conhecem determinados tipos de terreno. O andarilho do horizonte os domina.</em></p><p>Escolha dois entre os tipos de terreno descritos a seguir. Você recebe os benefícios dos terrenos escolhidos mesmo que não esteja em terreno deste tipo. Você pode escolher este poder outras vezes para terrenos diferentes.</p><ul><li><strong>Aquático.</strong> Você recebe deslocamento de natação 9m e ignora a penalidade de armadura para nadar. Se já possui deslocamento de natação, ele aumenta em +3m.</li><li><strong>Ártico.</strong> Você recebe redução de frio 5 e pode gastar 1 PM para fazer uma arma que esteja empunhando causar +1d6 pontos de dano por frio até o fim da cena.</li><li><strong>Colina.</strong> Você recebe +2 em testes de ataque e, se estiver em posição elevada em relação a outras criaturas, recebe +2 na Defesa contra elas.</li><li><strong>Deserto.</strong> Você recebe redução de fogo 5 e imunidade a cansaço.</li><li><strong>Floresta.</strong> Você recebe +2 em Furtividade e, quando está sob cobertura, recebe camuflagem leve.</li><li><strong>Montanha.</strong> Você recebe redução de eletricidade 5 e deslocamento de escalada 9m. Se já possui deslocamento de escalada, ele aumenta em +3m.</li><li><strong>Pântano.</strong> Você recebe redução de ácido 5 e resistência a veneno +5.</li><li><strong>Planície.</strong> Você recebe +2 em Atletismo e deslocamento +3m.</li><li><strong>Subterrâneo.</strong> Você recebe visão no escuro. Se já possuir esta habilidade, seu alcance aumenta para médio.</li><li><strong>Urbano.</strong> Você recebe redução de psíquico 5 e pode usar Sobrevivência no lugar de Diplomacia e Investigação.</li></ul><p><em>Pré-requisitos:</em> treinado em Conhecimento, Fortitude e Sobrevivência.</p>", {
+		img: "icons/environment/wilderness/terrain-rocks-brown.webp", fonteLivro: "A Libertação de Valkaria"
+	}),
+	distincao("Andarilho do Horizonte", "AndarilhoDoHorizonte", "Domínio Planar", "<p><em>O andarilho do horizonte encontra meios para chegar em qualquer lugar, mesmo que seja fora de Arton.</em></p><p>Você aprende e pode lançar a magia <em>Salto Dimensional</em>. Além disso, se estiver em um terreno para o qual possua Domínio de Terreno, pode gastar oito horas para procurar um atalho para um plano específico. Faça um teste de Sobrevivência (CD 30); se passar, pode lançar <em>Viagem Planar</em> com esse destino. <em>Pré-requisitos:</em> três outros poderes de andarilho do horizonte.</p>", {
+		img: "icons/magic/movement/portal-vortex-orange.webp", fonteLivro: "A Libertação de Valkaria",
+		magias: ["Salto Dimensional"]
+	}),
+	distincao("Andarilho do Horizonte", "AndarilhoDoHorizonte", "Explorador do Horizonte", "<p><em>O andarilho do horizonte aprende a combinar seu domínio sobre os mais variados terrenos com seu conhecimento de explorador do mundo natural.</em></p><p>Quando está em um terreno para o qual possua Domínio de Terreno e Explorador, o bônus fornecido por Explorador se aplica a todos os seus testes de perícia e aumenta em +1 para cada dois outros poderes de Andarilho do Horizonte que você possui. <em>Pré-requisitos:</em> Domínio de Terreno, Explorador.</p>", {
+		img: "icons/environment/wilderness/terrain-rocks-brown.webp", fonteLivro: "A Libertação de Valkaria"
+	}),
+	distincao("Andarilho do Horizonte", "AndarilhoDoHorizonte", "Já Vi de Tudo", "<p><em>Em suas andanças, o andarilho do horizonte entra em contato com tudo que o universo tem a mostrar.</em></p><p>Você pode usar Sobrevivência para identificar qualquer tipo de criatura como uma ação de movimento (em vez de padrão). Além disso, aprende e pode lançar <em>Suporte Ambiental</em>. Caso aprenda novamente a magia, seu custo diminui em –1 PM. <em>Pré-requisito:</em> Domínio de Terreno.</p>", {
+		img: "icons/environment/wilderness/terrain-rocks-brown.webp", fonteLivro: "A Libertação de Valkaria",
+		magias: ["Suporte Ambiental"]
+	}),
+	distincao("Andarilho do Horizonte", "AndarilhoDoHorizonte", "Lá Onde Não Há Horizonte", "<p><em>Mesmo onde o conceito de terreno não existe, você é capaz de encontrar seu caminho.</em></p><p>Você recebe +5 em testes de resistência contra efeitos da Tormenta, suas criaturas e devotos de Aharadak. Além disso, sempre que perde PM por um efeito (como Insanidade da Tormenta), essa perda é reduzida em –1 PM; para cada dois outros poderes de andarilho do horizonte que possuir, a perda é reduzida em –1 adicional. Este poder conta como Domínio de Terreno (área de Tormenta). <em>Pré-requisitos:</em> ter sobrevivido a uma incursão em uma área de Tormenta, quatro outros poderes de andarilho do horizonte.</p>", {
+		img: "icons/magic/unholy/orb-glowing-purple.webp", fonteLivro: "A Libertação de Valkaria",
+		// só contra a Tormenta: opção na rolagem dos testes de resistência
+		efeitos: () => [efeitoAoUsar("Lá Onde Não Há Horizonte: contra a Tormenta", "icons/svg/upgrade.svg", [["roll", 5]], { tipos: ["skill"], nomes: ["Fortitude", "Reflexos", "Vontade"] })]
+	}),
+
+	// Cavaleiro Libertador. @CavaleiroLibertador conta a marca e os poderes: "cada dois outros" = floor((@Tag - 2) / 2)
+	distincao("Cavaleiro Libertador", "CavaleiroLibertador", "Flâmula do Libertador (Marca)", "<p><em>O estandarte da Ordem dos Cavaleiros Libertadores inspira otimismo e evolução.</em></p><p>Você recebe um tabardo aprimorado com as cores da Ordem, que conta também como um símbolo sagrado de Valkaria. Se usado em conjunto com uma armadura, ele não conta em seu limite de itens vestidos.</p>", {
+		img: "icons/sundries/flags/banner-flag-white.webp", fonteLivro: "A Libertação de Valkaria"
+	}),
+	distincao("Cavaleiro Libertador", "CavaleiroLibertador", "Inspirar Bravura", "<p><em>O cavaleiro libertador inspira seus companheiros com sua coragem e atitude positiva.</em></p><p>Você pode gastar 2 PM para gerar uma aura com 9m de raio. Você e seus aliados dentro da área recebem +2 em rolagens de dano e em testes de resistência contra efeitos mentais, de medo e de movimento. Para cada dois outros poderes de cavaleiro libertador que você possui, quando ativa a aura você pode gastar +1 PM para aumentar os bônus em +1. <em>Pré-requisitos:</em> Car 2, treinado em Diplomacia, devoto de Valkaria.</p>", {
+		img: "icons/sundries/flags/banner-flag-white.webp", fonteLivro: "A Libertação de Valkaria",
+		ativacao: ativacao("", 2),
+		// aplicável em você e nos aliados da aura; o bônus contra mental, medo e movimento fica no texto
+		efeitos: (img) => [efeitoAplicavel("Inspirar Bravura", img, [["system.modificadores.dano.geral", 2]])]
+	}),
+	distincao("Cavaleiro Libertador", "CavaleiroLibertador", "Campeão da Deusa", "<p><em>Sua devoção pode ser ouvida por Valkaria em momentos de necessidade.</em></p><p>Você pode gastar uma ação de movimento e 2 PM para receber um poder concedido de Valkaria até o fim da cena ou até usar este poder novamente. <em>Pré-requisitos:</em> treinado em Religião, Inspirar Bravura.</p>", {
+		img: "icons/sundries/flags/banner-flag-white.webp", fonteLivro: "A Libertação de Valkaria",
+		ativacao: ativacao("move", 2), duracao: NA_CENA
+	}),
+	distincao("Cavaleiro Libertador", "CavaleiroLibertador", "Desafiar o Perigo", "<p><em>Quanto mais poderoso o inimigo, maior a confiança do cavaleiro em vencê-lo.</em></p><p>Você recebe +1 em testes de perícia e na Defesa quando luta em desvantagem (contra um grupo pelo menos duas vezes maior que o seu) ou quando combate sozinho um adversário de ND igual ou superior ao seu nível. Esses bônus aumentam em +1 para cada dois outros poderes de cavaleiro libertador que você possui. <em>Pré-requisitos:</em> Coragem Total, Inspirar Bravura.</p>", {
+		img: "icons/sundries/flags/banner-flag-white.webp", fonteLivro: "A Libertação de Valkaria",
+		// só em desvantagem: efeito para ligar na ficha
+		efeitos: (img) => [efeitoAplicavel("Desafiar o Perigo (em desvantagem)", img, [
+			["system.modificadores.pericias.geral", "1 + floor((@CavaleiroLibertador - 2) / 2)"],
+			["system.attributes.defesa.bonus", "1 + floor((@CavaleiroLibertador - 2) / 2)"]
+		])]
+	}),
+	distincao("Cavaleiro Libertador", "CavaleiroLibertador", "Habilidade de Herói", "<p><em>Para combater a opressão e tirania, é necessário superar os próprios limites.</em></p><p>Você recebe +1 em um atributo a sua escolha. Se possuir todos os cinco poderes de cavaleiro libertador, você recebe +1 em outro atributo a sua escolha. <em>Pré-requisito:</em> Inspirar Bravura.</p>", {
+		img: "icons/sundries/flags/banner-flag-white.webp", fonteLivro: "A Libertação de Valkaria"
+	}),
+	distincao("Cavaleiro Libertador", "CavaleiroLibertador", "Por Valkaria!", "<p><em>O cavaleiro libertador possui fé suficiente para partilhar com seus aliados.</em></p><p>Você pode gastar uma ação padrão e 2 PM para compartilhar uma bênção de Valkaria. Escolha um poder concedido de Valkaria que você possua e qualquer número de aliados em alcance curto. Esses aliados recebem o poder escolhido até o fim da cena (o efeito também termina se você perder o poder concedido). <em>Pré-requisito:</em> Habilidade de Herói.</p>", {
+		img: "icons/sundries/flags/banner-flag-white.webp", fonteLivro: "A Libertação de Valkaria",
+		ativacao: ativacao("action", 2), duracao: NA_CENA
+	}),
+
+	// Origem Criação dos Deuses: poder único da origem (ORIGENS_DO_CONSTRUTOR); o Escolhido vem pela escolha da origem
+	{
+		nome: "Criação dos Deuses",
+		tipo: "origem", subtipo: "Mundana", fonteLivro: "A Libertação de Valkaria",
+		img: "icons/magic/holy/angel-wings-gray.webp",
+		descricao: "<p>Você foi criado por um dos deuses maiores de Arton, mas deixou seu plano natal muito cedo. Talvez tenha sido um dos poucos escolhidos enviados em uma missão divina, ou tenha escapado de seu lar por um motivo qualquer.</p><p><strong>Benefício.</strong> Escolha um deus maior. Você se torna um espírito, mas retém as características de seu tipo original (veja <em>Tormenta20</em>, p. 284) e recebe redução de dano 5 conforme o tipo de energia canalizada pelo deus: trevas para energia positiva, luz para energia negativa, ou à sua escolha entre estas se o deus canaliza ambas. Por fim, você recebe o poder Escolhido dos Deuses para a divindade escolhida.</p><p><strong>Itens.</strong> Uma lembrança de seu plano natal (funciona como um símbolo sagrado do deus escolhido).</p><p><strong>Escolhas dos Deuses.</strong> Se, em vez de escolher, a divindade for determinada aleatoriamente (ou pelo mestre), o personagem recebe +1 PM como parte dos benefícios de sua origem.</p>",
+		// tipo espírito; a redução de dano (trevas ou luz) entra pela escolha do deus (construtor/modelo.js)
+		efeitos: (img) => [{
+			name: "Criação dos Deuses", img, type: "base", transfer: true, disabled: false,
+			system: { changes: [{ key: "system.detalhes.tipo", value: "esp", type: "override", phase: "initial", priority: null }], onuse: false }
+		}]
+	},
+	// Poder geral Escolhido dos Deuses: um poder por deus ("Escolhido de <deus>"), como no livro
+	escolhido("Aharadak", "<p>Você possui alterações físicas grotescas, semelhantes às de um lefou (<em>Tormenta20</em>, p. 24). Você se torna imune a metamorfose e recebe +2 em uma perícia a sua escolha (não cumulativo com a habilidade Deformidade dos lefou). Este poder conta como um poder da Tormenta.</p>", {
+		subtipo: "Tormenta", img: "icons/magic/unholy/orb-glowing-purple.webp"
+	}),
+	escolhido("Allihanna", "<p>Você possui uma característica física de um animal, como orelhas de lobo, cauda de raposa ou um bico no lugar do nariz. Você pode falar com animais (como a magia <em>Voz Divina</em>; se já faz isso, recebe +2 em Adestramento) e, se estiver em terreno natural, pode gastar uma ação completa e 2 PM para invocar um animal à sua escolha. O animal invocado surge em 1d4 minutos e atua como um parceiro iniciante de um tipo a sua escolha até ser dispensado ou até o fim do dia. O mestre tem a palavra final sobre quais animais e tipos de parceiros estão disponíveis em uma determinada área.</p>", {
+		ativacao: ativacao("full", 2)
+	}),
+	escolhido("Arsenal/Keen", "<p>Você projeta uma aura de austeridade e perigo que pode ser incômoda aos demais; você sofre –2 em Diplomacia. Entretanto, você recebe +1 em testes de ataque e na margem de ameaça com armas. Estes bônus são dobrados enquanto você estiver com menos da metade de seus PV.</p>", {
+		// o dobro com menos da metade dos PV fica no texto
+		efeitos: (img) => [
+			efeitoSomar("Escolhido de Arsenal/Keen", img, [["system.pericias.dipl.bonus", -2], ["system.modificadores.ataque.geral", 1]]),
+			efeitoAoUsar("Escolhido de Arsenal/Keen: margem de ameaça", "icons/svg/upgrade.svg", [["criticoM", -1]], { automatico: true })
+		]
+	}),
+	escolhido("Azgher", "<p>Suas pupilas possuem a aparência de chamas em constante movimento. Você pode gastar uma ação de movimento e 1 PM para gerar uma aura com 9m de raio a partir de você e duração sustentada. Esta aura ilumina como a luz do sol e, no início de seus turnos, causa 1d6 pontos de dano de fogo a criaturas a sua escolha dentro dela. Se for um paladino de Azgher e usar esta aura junto com sua Aura Sagrada, você pode sustentar ambas por apenas 1 PM.</p>", {
+		ativacao: ativacao("move", 1), duracao: { value: 0, units: "sust", special: "" },
+		rolls: [{ name: "Dano", key: "dano0", type: "dano", parts: [["1d6", "fogo", ""]], versatil: "", adaptavel: "" }]
+	}),
+	escolhido("Glórienn", "<p>Você possui uma perfeição que quase se iguala à dos elfos. Você recebe +2 em testes de perícias baseadas em Carisma contra não elfos e, uma vez por cena, se passar em um teste de perícia baseada em Carisma, recebe 2 PM temporários.</p>"),
+	escolhido("Hyninn", "<p>Você possui um familiar raposa (veja <em>Tormenta20</em>, p. 38). Ela tem deslocamento 12m e fornece +2 em Furtividade e, uma vez por rodada, você pode gastar 1 PM para trocar de lugar com ela, desde que esteja a no máximo 30m dela e possa vê-la. Se perder sua raposa, ela reaparece após 24 horas.</p>", {
+		efeitos: (img) => [efeitoSomar("Escolhido de Hyninn: familiar raposa", img, [["system.pericias.furt.bonus", 2]])]
+	}),
+	escolhido("Kallyadranoch", "<p>Uma parte de seu corpo possui escamas em um padrão de cores à sua escolha. Além disso, você aprende e pode lançar uma magia de 1º círculo de ácido, eletricidade, fogo, frio, luz ou trevas a sua escolha (atributo-chave Carisma). Caso aprenda novamente essa magia, seu custo diminui em –1 PM.</p>"),
+	escolhido("Khalmyr", "<p>Você possui uma aparência altiva e nobre. Você tem imunidade a encantamento e efeitos de confusão e efeitos que causam perda de vida contínua (como sangramento) em você causam apenas metade do efeito máximo (arredondado para baixo).</p>"),
+	escolhido("Lena", "<p>Você é permanentemente acompanhado por uma pequena esfera de luz que flutua ao seu redor. Ao seu comando, essa esfera pode emanar luz como uma tocha. Além disso, sempre que uma criatura em alcance curto sofre dano, você pode transferir até 5 pontos desse dano para a esfera. A esfera pode armazenar um total de pontos de dano igual à metade dos seus PV, e elimina uma quantidade de dano armazenado a cada dia igual ao total de PV que você recuperar por descanso.</p>"),
+	escolhido("Lin-Wu", "<p>Seus cabelos, ou o equivalente, são prateados como os de um dragão celestial. Infundido com a essência do que é ser honrado, você é incapaz de mentir ou enganar outros seres (em termos de jogo, você segue as Obrigações &amp; Restrições de Lin-Wu). Entretanto, você projeta uma aura de honradez de 9m de raio. Criaturas nessa área sofrem –5 em Enganação e Furtividade e você e seus aliados na área recebem +2 em Vontade.</p>", {
+		efeitos: (img) => [efeitoSomar("Escolhido de Lin-Wu: aura de honradez", img, [["system.pericias.vont.bonus", 2]])]
+	}),
+	escolhido("Marah", "<p>Sua aparência, sua voz e seus movimentos são dotados de beleza e graça celestiais. Você recebe +2 em Adestramento, Atuação e Diplomacia. Além disso, você emana uma aura de calmaria de 9m de raio; criaturas nessa área sofrem –2 em testes de ataque e rolagens de dano.</p>", {
+		efeitos: (img) => [efeitoSomar("Escolhido de Marah", img, [["system.pericias.ades.bonus", 2], ["system.pericias.atua.bonus", 2], ["system.pericias.dipl.bonus", 2]])]
+	}),
+	escolhido("Megalokk", "<p>Seu corpo assume uma aparência feral, com pelos, carapaça ou outra característica monstruosa. Além disso, você recebe uma arma natural (dano 1d6, crítico x2) escolhida entre cauda (impacto), chifres (perfuração) ou mordida (perfuração). Uma vez por rodada, quando usa a ação agredir para atacar com outra arma, pode gastar 1 PM para fazer um ataque corpo a corpo extra com essa arma.</p>", {
+		// arma natural como a Cauda da salamandra; o tipo de dano depende da escolha (perfuração; impacto para cauda)
+		ativacao: { execucao: "", custo: 1, qtd: "", condicao: "", special: "" },
+		rolls: [
+			{ name: "Ataque", key: "ataque0", type: "ataque", parts: [["1d20", "", ""], ["luta", "", ""], ["", "", ""]], versatil: "", adaptavel: "" },
+			{ name: "Dano", key: "dano1", type: "dano", parts: [["1d6+@for", "perfuracao", ""]], versatil: "", adaptavel: "" }
+		]
+	}),
+	escolhido("Nimb", "<p>Uma característica estética de seu corpo se altera de tempos em tempos. Pode ser a cor dos seus cabelos ou olhos, uma marca ou tatuagem na pele, ou mesmo sua própria voz. Além disso, você pode gastar 1 PM para receber +2 em um atributo, determinado aleatoriamente ao usar este poder, até o fim da cena (esse aumento não oferece PV, PM ou perícias adicionais). Você pode usar este poder múltiplas vezes na mesma cena, mas bônus no mesmo atributo não são cumulativos.</p>", {
+		// o atributo sorteado fica por conta do jogador (1d6: For, Des, Con, Int, Sab, Car)
+		ativacao: ativacao("", 1), duracao: NA_CENA
+	}),
+	escolhido("Oceano", "<p>Você possui guelras e membranas entre os dedos. Você pode respirar debaixo d’água e recebe deslocamento de natação igual ao seu deslocamento normal (se já tem um deslocamento de natação, em vez disso recebe camuflagem total dentro d’água).</p>", {
+		efeitos: (img) => [efeitoSomar("Escolhido de Oceano: natação", img, [["system.attributes.movement.swim.base", "@attributes.movement.walk.base"]])]
+	}),
+	escolhido("Ragnar", "<p>Você possui traços físicos goblinoides perceptíveis, como se tivesse um antepassado desta raça. Você recebe +1 em rolagens de dano. Além disso, uma vez por rodada, quando você reduz um inimigo a 0 PV, recupera 1 PM.</p>", {
+		efeitos: (img) => [efeitoSomar("Escolhido de Ragnar", img, [["system.modificadores.dano.geral", 1]])]
+	}),
+	escolhido("Sszzaas", "<p>Sob escuridão total, seus olhos se tornam amarelados e suas pupilas verticais e alongadas, como as de serpentes. Exceto por isso, você é “comum”. De fato, exageradamente comum. Você recebe +2 em Furtividade e, sempre que passa por 10 ou mais num teste de Furtividade oposto a uma criatura lacaio, ela esquece que você esteve presente na cena.</p>", {
+		efeitos: (img) => [efeitoSomar("Escolhido de Sszzaas", img, [["system.pericias.furt.bonus", 2]])]
+	}),
+	escolhido("Tanna-Toh", "<p>Você possui uma mecha branca em seus cabelos (ou equivalente). Uma vez por cena, se passar em um teste de Conhecimento, Guerra, Misticismo, Nobreza ou Religião, você recebe +1d6 que pode ser usado como bônus em outro teste de perícia na mesma cena, relacionado a esse teste.</p>"),
+	escolhido("Tauron", "<p>Seus pés são cascos, como os de um minotauro. Quando faz um teste de Força ou de perícia baseada em Força, você pode gastar 2 PM para receber +4 nesse teste. Se você estiver adjacente a um aliado indefeso, o custo deste poder é reduzido em –1 PM.</p>", {
+		efeitos: () => [efeitoAoUsar("Escolhido de Tauron", "icons/svg/upgrade.svg", [["roll", 4]], { tipos: ["skill"], custo: 2, nomes: ["Atletismo", "Luta"] })]
+	}),
+	escolhido("Tenebra", "<p>Uma parte do seu corpo, como seus cabelos, olhos, asas ou chifres (se os tiver) é negra como uma noite sem luar. Você pode pagar 2 PM para emanar uma aura de sombras em um raio de 9m com duração sustentada. Você e seus aliados na área recebem camuflagem leve por escuridão leve, redução de luz 5 e +5 em Furtividade.</p>", {
+		ativacao: ativacao("", 2), duracao: { value: 0, units: "sust", special: "" },
+		efeitos: (img) => [efeitoAplicavel("Escolhido de Tenebra: aura de sombras", img, [["system.tracos.resistencias.luz.bonus", 5], ["system.pericias.furt.bonus", 5]])]
+	}),
+	escolhido("Thwor", "<p>Você possui a Roda do Akzath gravada em suas costas, como uma tatuagem, cicatriz ou outra forma apropriada à sua pele. Uma vez por cena, você pode receber +2 em um teste de uma perícia que esteja usando pela primeira vez naquela cena.</p>"),
+	escolhido("Thyatis", "<p>Seus cabelos são vermelhos e ondulados, como chamas crepitantes. Você aprende e pode lançar <em>Orientação</em>, mas apenas em você. Se aprender novamente esta magia, seu custo é reduzido em –1 PM.</p>", {
+		magias: ["Orientação"]
+	}),
+	escolhido("Valkaria", "<p>Sua pele possui marcas semelhantes às da pele da deusa e seus olhos, ou seu cabelo, exibem o mesmo tom avermelhado dos cabelos dela. Além disso, em seu coração arde a chama da ambição. No início de cada aventura, você pode escolher um objetivo específico (que pode ser algo pessoal ou relacionado à própria aventura) e uma perícia relacionada a este objetivo. Até o fim da aventura, você se torna treinado na perícia escolhida ou, se já for treinado, recebe +2 nela. O mestre deve aprovar tanto o objetivo quanto a perícia escolhidos.</p>"),
+	escolhido("Wynna", "<p>Você possui uma runa mística, que representa o nome que Wynna lhe deu, tatuada em algum lugar do seu corpo. Escolha um de seus atributos entre Inteligência, Sabedoria ou Carisma. Você soma o atributo escolhido em seu total de PM (limitado por seu nível).</p>"),
 	// Cavaleiro do Corvo (Heróis de Arton): a distinção vem do suplemento, mas o compêndio não traz esta postura.
 	// Os poderes da distinção no suplemento têm a rolltag "Corvo" (a marca não): @Corvo conta os poderes,
 	// então "cada dois outros poderes" = floor((@Corvo - 1) / 2).
@@ -746,6 +986,28 @@ const PODERES_DO_CONSTRUTOR = [
 			["system.pericias.perc.bonus", 2],
 			["system.pericias.sobr.bonus", 2]
 		])]
+	},
+	// Naidora (Promessas Sopradas na Brisa; SDD/fontes/ceruleo.pdf). Sentidos Élficos é a habilidade do elfo do sistema
+	{
+		nome: "Alma das Nuvens",
+		tipo: "racial", subtipo: "Naidora", exclusivo: true,
+		img: "icons/magic/air/wind-swirl-gray-blue.webp",
+		descricao: "<p>Você recebe resistência a encantamento +2.</p>",
+		// como a Superstição do bárbaro: bônus nos testes de resistência, ligado na rolagem (só contra encantamento)
+		efeitos: () => [efeitoAoUsar("Alma das Nuvens: contra encantamento", "icons/svg/upgrade.svg", [["roll", 2]], { tipos: ["skill"], nomes: ["Fortitude", "Reflexos", "Vontade"] })]
+	},
+	{
+		nome: "Asas Emplumadas",
+		tipo: "racial", subtipo: "Naidora", exclusivo: true,
+		img: "icons/creatures/abilities/wing-batlike-white-blue.webp",
+		descricao: "<p>Você pode gastar 1 PM por rodada para voar com deslocamento 12m. Enquanto está voando dessa forma, você recebe +2 na Defesa e em Reflexos.</p>",
+		// como as Asas de Borboleta da sílfide: ao usar (1 PM), voo 12m e os bônus enquanto voa
+		ativacao: ativacao("free", 1),
+		efeitos: () => [efeitoAoUsar("Asas Emplumadas: voando", "icons/svg/upgrade.svg", [
+			["system.attributes.movement.fly.base", 12, "override"],
+			["system.attributes.defesa.bonus", 2],
+			["system.pericias.refl.bonus", 2]
+		], { tipos: ["self"], custo: 1 })]
 	},
 	// Lâmia (Bestiário de Arton)
 	{
@@ -1614,6 +1876,8 @@ export function poderesSubstitutos(sup) {
 			apenasClasses: x.apenasClasses ?? null,
 			// distinção do construtor (o índice de distinções, em carregar(), inclui estes poderes)
 			distincao: x.distincao ?? null,
+			// livro de origem (aparece nos cartões e agrupa o slideout de distinções)
+			...(x.fonteLivro ? { fonteLivro: x.fonteLivro } : {}),
 			regiao: x.regiao ?? null,
 			itensOrigem: x.itensOrigem ?? [],
 			// perícias treinadas pelo benefício de origem (ex.: Celebrante da Vida: Diplomacia e Religião)
@@ -1704,6 +1968,15 @@ const RACAS_DO_CONSTRUTOR = [
 		descricao: "<p>Khelk'kar (<em>Bestiário de Arton</em>). Força +2, Constituição +1, Carisma –2. Longevidade x2. Devotos: Altair, Kallyadranoch, Lamashtu, Megalokk e o Deus do Medo.</p>"
 	},
 	{
+		nome: "Naidora",
+		modelo: "Elfo",
+		livro: "Promessas Sopradas na Brisa",
+		img: "systems/tormenta20/icons/racas/elfo.webp",
+		atributos: { for: 0, des: 2, con: -1, int: 0, sab: 0, car: 1 },
+		habilidades: ["Alma das Nuvens", "Asas Emplumadas", "Sentidos Élficos"],
+		descricao: "<p>Naidora (<em>Promessas Sopradas na Brisa</em>). Descendentes de Hydora, Dragão-Rei dos Ventos, e da exploradora elfa Hana, os naidora (nailanandora, ou elfos-do-céu) são elfos alados de pele azulada, extremamente raros e nômades. Destreza +2, Carisma +1, Constituição –1. Longevidade x5. Devotos: Hyninn, Kallyadranoch e Nimb.</p>"
+	},
+	{
 		// variante com atributos próprios: Sabedoria +1 e +1 em dois atributos (sem repetir a Sabedoria)
 		nome: "Qareen Ubaneri",
 		base: "Qareen",
@@ -1766,6 +2039,30 @@ export function racasDoConstrutor(racas, poderes) {
 	}
 	return out;
 }
+
+/** Deuses do poder Escolhido dos Deuses ("Escolhido de <deus>"), na ordem do livro. */
+export const DEUSES_ESCOLHIDO = ["Aharadak", "Allihanna", "Arsenal/Keen", "Azgher", "Glórienn", "Hyninn", "Kallyadranoch", "Khalmyr", "Lena", "Lin-Wu",
+	"Marah", "Megalokk", "Nimb", "Oceano", "Ragnar", "Sszzaas", "Tanna-Toh", "Tauron", "Tenebra", "Thwor", "Thyatis", "Valkaria", "Wynna"];
+
+/**
+ * Origens que nenhum compêndio traz, no formato das origens mundanas do suplemento (benefício fixo: o
+ * poder da origem, mais o que o texto manda escolher). "rdPorEnergia": a redução de dano 5 da Criação
+ * dos Deuses segue a energia do deus do Escolhido (construtor/modelo.js).
+ */
+const ORIGENS_DO_CONSTRUTOR = [
+	{
+		nome: "Criação dos Deuses",
+		descricao: "",
+		especial: "mundana",
+		poder: "Criação dos Deuses",
+		periciasMundanas: [], oficiosSemPericia: [], poderesExtras: [], escolhaPericia: null,
+		escolhaPoder: { titulo: "O deus que o criou (Escolhido dos Deuses)", opcoes: DEUSES_ESCOLHIDO.map((d) => `Escolhido de ${d}`) },
+		rdPorEnergia: true,
+		itens: [{ texto: "Lembrança do plano natal (funciona como símbolo sagrado do deus escolhido)" }],
+		pericias: [], poderes: [], grupos: [],
+		fonte: "A Libertação de Valkaria"
+	}
+];
 
 /**
  * Classes variantes que nenhum compêndio traz (Dragão Brasil): copiam a classe básica do sistema

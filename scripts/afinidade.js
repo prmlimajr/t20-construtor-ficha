@@ -61,8 +61,17 @@ export function escolhaDoPoder(nome, ficha) {
 			opcoes: elementosDaFicha(ficha).flatMap((k) => ELEMENTOS[k].parceiros.map((p) => ({ nome: `${ELEMENTOS[k].nome}: ${p}`, concede: nomeGuia(k) })))
 		};
 	}
+	// Habilidade de Herói (Cavaleiro Libertador): +1 no atributo escolhido
+	if (nome === "Habilidade de Herói") {
+		return {
+			titulo: "Atributo que recebe +1",
+			opcoes: Object.entries(NOMES_ATRIBUTOS_HEROI).map(([k, rotulo]) => ({ nome: rotulo, ajuste: { atributo: k } }))
+		};
+	}
 	return null;
 }
+
+const NOMES_ATRIBUTOS_HEROI = { for: "Força", des: "Destreza", con: "Constituição", int: "Inteligência", sab: "Sabedoria", car: "Carisma" };
 
 /**
  * Ajuste automático de um poder ao entrar na ficha, pelo que a ficha já tem (sem escolha do jogador).

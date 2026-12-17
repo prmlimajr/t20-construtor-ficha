@@ -123,13 +123,14 @@
       "simbolo": "Uma adaga atravessando uma máscara, ou uma raposa.",
       "energia": "Qualquer",
       "arma": "Adaga",
-      "devotosTexto": "Hynne, goblins, sílfides, driggs, bardos, bucaneiros, ladinos, inventores, nobres.",
+      "devotosTexto": "Hynne, goblins, naidora, sílfides, driggs, bardos, bucaneiros, ladinos, inventores, nobres.",
       "devotos": {
         "racas": [
           "Hynne",
           "Goblin",
           "Sílfide",
-          "Drigg"
+          "Drigg",
+          "Naidora"
         ],
         "classes": [
           "Bardo",
@@ -156,13 +157,14 @@
       "simbolo": "Escamas de cinco cores diferentes.",
       "energia": "Negativa",
       "arma": "Lança",
-      "devotosTexto": "Elfos, medusas, sulfure, khelk'kar, arcanistas, cavaleiros, guerreiros, lutadores, nobres.",
+      "devotosTexto": "Elfos, medusas, naidora, sulfure, khelk'kar, arcanistas, cavaleiros, guerreiros, lutadores, nobres.",
       "devotos": {
         "racas": [
           "Elfo",
           "Medusa",
           "Sulfure",
-          "Khelk'kar"
+          "Khelk'kar",
+          "Naidora"
         ],
         "classes": [
           "Arcanista",
@@ -343,12 +345,13 @@
       "simbolo": "Um dado de seis faces.",
       "energia": "Qualquer",
       "arma": "Nenhuma e todas! Ao usar um efeito que dependa de arma preferida, qualquer arma (ou outro objeto!) pode aparecer, de acordo com o mestre.",
-      "devotosTexto": "Goblins, qareen, sílfides, arcanistas, bárbaros, bardos, bucaneiros, inventores, ladinos.",
+      "devotosTexto": "Goblins, naidora, qareen, sílfides, arcanistas, bárbaros, bardos, bucaneiros, inventores, ladinos.",
       "devotos": {
         "racas": [
           "Goblin",
           "Qareen",
-          "Sílfide"
+          "Sílfide",
+          "Naidora"
         ],
         "classes": [
           "Arcanista",
