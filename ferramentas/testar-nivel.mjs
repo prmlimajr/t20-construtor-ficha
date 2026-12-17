@@ -892,6 +892,35 @@ if (sup) {
 	r = calcular(a);
 	ok(!r.escolhas.some((e) => e.opcoes?.some((o) => o.doc.name === "Tirar Leite de Pedra (Marca)")), "com a marca, ela sai da admissão");
 	ok(r.poderesGerais.some((o) => o.nome === "Aquele Papinho"), "com a marca, os poderes da Vigarista aparecem (Aquele Papinho)");
+
+	// requisitos de admissão (painel do slideout de distinções)
+	const { separarAdmissao } = await import("../scripts/distincoes.js");
+	const desc = (nome) => todas.find((m) => m.name === nome)?.system?.description?.value;
+	const comunhao = separarAdmissao(desc("Comunhão Elétrica (Marca)"));
+	ok(/elo muito forte/.test(comunhao.admissao ?? "") && !/Admiss/.test(comunhao.resto) && /redução de eletricidade/.test(comunhao.resto),
+		"marca do construtor: o parágrafo \"Admissão.\" vai para os requisitos; os benefícios ficam na marca");
+	const amalkhan = separarAdmissao(desc("Amalkhan (Marca)"));
+	ok(/admissão/.test(amalkhan.admissao ?? "") && !/admissão nesta distinção/.test(amalkhan.resto), "marca que cita a admissão no texto (Amalkhan): o parágrafo vai para os requisitos");
+	const vigarista = separarAdmissao(desc("Tirar Leite de Pedra (Marca)"));
+	ok(vigarista.admissao === null && /sustento/.test(vigarista.resto), "marca sem requisitos no compêndio (Vigarista): sem admissão, descrição inteira");
+
+	// requisitos de admissão do livro (data/admissoes.json, Heróis de Arton)
+	const { admissaoDoLivro } = await import("../scripts/distincoes.js");
+	const admissoes = JSON.parse(fs.readFileSync(path.join(aqui, "../data/admissoes.json"), "utf8")).admissoes;
+	const semMarca = Object.keys(admissoes).filter((k) => !todas.some((m) => admissaoDoLivro({ [k]: admissoes[k] }, m.name)));
+	ok(!semMarca.length, `cada admissão do livro tem a marca no compêndio (${Object.keys(admissoes).length})${semMarca.length ? `: faltam ${semMarca.join(", ")}` : ""}`);
+	const semDistincao = Object.entries(admissoes).filter(([k, v]) => {
+		const m = todas.find((x) => admissaoDoLivro({ [k]: v }, x.name));
+		return m && distincaoDoPoder(dadosD, m) !== v.distincao;
+	}).map(([k]) => k);
+	ok(!semDistincao.length, `a distinção de cada admissão é a da marca no compêndio${semDistincao.length ? `: diferem ${semDistincao.join(", ")}` : ""}`);
+	ok(/Tomo Divino de Deauvorimm/.test(admissaoDoLivro(admissoes, "Panela de Estimação (Marca)") ?? "")
+		&& /devorar o coração/.test(admissaoDoLivro(admissoes, "Desprezar os Pequenos (marca)") ?? "")
+		&& /comunidade thera/.test(admissaoDoLivro(admissoes, "Tradição da Cura (Marca)") ?? ""),
+		"admissão do livro pelo nome da marca (sem acento/maiúsculas: \"(marca)\", \"Cura\")");
+	ok(admissaoDoLivro(admissoes, "Comunhão Elétrica (Marca)") === null, "distinções do construtor não estão no arquivo (o texto está na própria marca)");
+	const semAdmissao = todas.filter((m) => !admissaoDoLivro(admissoes, m.name) && !separarAdmissao(m.system?.description?.value).admissao).map((m) => m.name);
+	ok(!semAdmissao.length, `toda marca tem os requisitos de admissão (livro ou a própria marca)${semAdmissao.length ? `: faltam ${semAdmissao.join(", ")}` : ""}`);
 }
 
 /* ---------- 5. A janela de subir de nível, nível a nível ---------- */
@@ -1048,6 +1077,41 @@ if (sup) {
 		await guardar(win, `${titulo} | fim`);
 		conferir(avisos.length === inicio, `janela ${titulo}: avisos durante a subida: ${avisos.slice(inicio).join(" | ")}`);
 		console.log(`  ✓ ${titulo}: ${ator.nivel}º nível pela janela`);
+	}
+
+	// admissão em distinção: botão → slideout com todas as distinções; clicar mostra os requisitos de admissão
+	{
+		const ator = Object.assign(novoAtor("Guerreiro", []), { id: "telaDistincao", name: "Distinção", type: "character" });
+		const win = new SubirNivel(ator);
+		Object.assign(win, { dados: { ...dados, regrasClasses, regrasPoderesClasse, variantes: {}, escolas: {} }, progressao, lerPreRequisito });
+		win.etapas.admissoes = JSON.parse(fs.readFileSync(path.join(aqui, "../data/admissoes.json"), "utf8")).admissoes;
+		await win._prepareContext();
+		acionar(win, "avancar");
+		let ctx = await win._prepareContext();
+		const esc = ctx.escolhas?.find((e) => e.id === "admissaoDistincao");
+		conferir(ctx.passo === "nivel" && esc?.slideout && !ctx.slideout, "distinção: no passo Nível, a admissão é um botão (sem slideout aberto)");
+		acionar(win, "abrirDistincoes");
+		ctx = await win._prepareContext();
+		const cards = ctx.slideout?.grupos?.flatMap((g) => g.cards) ?? [];
+		const comunhao = cards.find((c) => c.nome === "Gêmeo do Trovão");
+		conferir(ctx.slideout?.animar && cards.length >= 3 && comunhao && !ctx.slideout.info, `distinção: o slideout lista as distinções (${cards.length}), sem detalhe até clicar`);
+		acionar(win, "focarDistincao", { uuid: comunhao?.valor });
+		ctx = await win._prepareContext();
+		const info = ctx.slideout?.info;
+		conferir(!ctx.slideout?.animar && info?.marca === "Comunhão Elétrica (Marca)" && /elo muito forte/.test(info.admissao ?? "") && info.disponivel && !info.escolhida,
+			"distinção: clicar mostra os requisitos de admissão e a marca (sem escolher)");
+		conferir(!win.etapas.selecoes.admissaoDistincao, "distinção: clicar não escolhe");
+		acionar(win, "escolherDistincao", { uuid: comunhao?.valor });
+		ctx = await win._prepareContext();
+		conferir(!ctx.slideout && ctx.escolhas.find((e) => e.id === "admissaoDistincao")?.marcada === "Gêmeo do Trovão: Comunhão Elétrica (Marca)", "distinção: escolher fecha o slideout e mostra a marca no passo");
+		acionar(win, "removerDistincao");
+		ctx = await win._prepareContext();
+		conferir(!ctx.escolhas.find((e) => e.id === "admissaoDistincao")?.marcada, "distinção: desmarcar tira a admissão");
+		acionar(win, "abrirDistincoes");
+		acionar(win, "avancar");
+		ctx = await win._prepareContext();
+		conferir(!ctx.slideout && ctx.passo !== "nivel", "distinção: mudar de passo fecha o slideout");
+		console.log("  ✓ admissão em distinção pelo slideout (lista, requisitos, escolher, desmarcar)");
 	}
 
 	const caminhoRetrato = path.join(aqui, "retratos/subir-nivel.json");

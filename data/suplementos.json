@@ -18,7 +18,7 @@
   },
   "classes": {
     "Miragem": {
-      "nomeExibicao": "Miragem (Caçador)",
+      "nomeExibicao": "Miragem (Caçador)", 
       "variante": "Caçador",
       "periciasTexto": "Perícias. Luta (For) ou Pontaria (Des), Sobrevivência (Des), mais 4 à sua escolha entre Acrobacia (Des), Atletismo (For), Fortitude (Con), Furtividade (Des), Guerra (Int), Iniciativa (Des), Intimidação (Car), Luta (For), Ofício (Int), Percepção (Sab), Pontaria (Des) e Reflexos (Dex).",
       "habilidades": [

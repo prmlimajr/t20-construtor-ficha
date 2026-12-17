@@ -165,7 +165,7 @@
     "proficiencias": ["marcial", "pesada", "escudo"],
     "habilidades": ["Abençoado", "Código do Herói", "Golpe Divino"],
     "escolhas": [],
-    "devocao": { "obrigatoria": true, "poderes": 1, "divindades": ["Azgher", "Khalmyr", "Lena", "Lin-Wu", "Marah", "Tanna-Toh", "Thyatis", "Valkaria"], "alternativa": { "nome": "Paladino do Bem", "descricao": "Serve ao Bem como um todo, sem ser devoto de uma divindade específica. Não recebe poder concedido; em compensação, recebe Devoção Ampla (+2 PM por patamar).", "poder": "Devoção Ampla" } },
+    "devocao": { "obrigatoria": true, "poderes": 2, "divindades": ["Azgher", "Khalmyr", "Lena", "Lin-Wu", "Marah", "Tanna-Toh", "Thyatis", "Valkaria"], "alternativa": { "nome": "Paladino do Bem", "descricao": "Serve ao Bem como um todo, sem ser devoto de uma divindade específica. Não recebe poderes concedidos; em compensação, recebe Devoção Ampla (+2 PM por patamar).", "poder": "Devoção Ampla" } },
     "equipamentoExtra": []
   },
   "Capanga": {

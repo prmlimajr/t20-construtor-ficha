@@ -17,10 +17,11 @@ export async function carregarDadosNivel() {
 			if (!resp.ok) throw new Error(`${MODULE_ID} | não foi possível ler data/${arquivo}`);
 			return resp.json();
 		};
-		const [progressao, correcoes] = await Promise.all([ler("progressao.json"), ler("pre-requisitos.json")]);
+		const [progressao, correcoes, admissoes] = await Promise.all([ler("progressao.json"), ler("pre-requisitos.json"), ler("admissoes.json")]);
 		delete progressao._comentario;
 		delete correcoes._comentario;
-		dadosNivel = { progressao, correcoes };
+		// requisitos de admissão das distinções (Heróis de Arton): nome da marca → { distincao, admissao }
+		dadosNivel = { progressao, correcoes, admissoes: admissoes.admissoes ?? {} };
 		return dadosNivel;
 	})().finally(() => { carregando = null; });
 	return carregando;

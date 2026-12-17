@@ -179,6 +179,23 @@
 			{{#each escolhas}}
 			<div class="cf-bloco cf-nivel-escolha">
 				<h4>{{titulo}}</h4>
+				{{#if slideout}}
+				{{!-- Admissão em distinção: a lista fica no slideout, com os requisitos de admissão de cada uma --}}
+				<div class="cf-nivel-distincao">
+					<button type="button" class="cf-abrir {{#if marcada}}escolhido{{/if}}" data-action="abrirDistincoes">
+						<span>{{#if marcada}}{{marcada}}{{else}}Ver distinções{{/if}}</span> <i class="fa-solid fa-award"></i>
+					</button>
+					{{#if marcada}}
+					<button type="button" class="cf-link" data-action="removerDistincao" title="O personagem não entra em nenhuma distinção neste nível">Desmarcar</button>
+					{{/if}}
+				</div>
+				{{#if info}}
+				<details class="cf-poder">
+					<summary>{{#if info.img}}<img src="{{info.img}}" alt="">{{/if}}<span>{{info.nome}}</span></summary>
+					<div class="cf-descricao">{{{info.descricao}}}</div>
+				</details>
+				{{else}}<p class="cf-nota">Opcional: se o personagem foi admitido numa distinção, escolha a marca dela. A marca não gasta o poder do nível e libera os poderes da distinção nos próximos níveis. Em “Ver distinções” estão todas, com os requisitos de admissão de cada uma.</p>{{/if}}
+				{{else}}
 				<div class="cf-chips">
 					{{#each opcoes}}
 					<button type="button" class="cf-chip {{#if selecionado}}selecionado{{/if}}" data-action="selecionar" data-id="{{../id}}" data-valor="{{valor}}" {{#if bloqueado}}disabled title="Já escolhido no outro Aumento de Atributo deste patamar"{{/if}}>{{nome}}</button>
@@ -192,6 +209,7 @@
 				{{else if opcional}}<p class="cf-nota">Opcional: se o personagem foi admitido numa distinção, escolha a marca dela. A marca não gasta o poder do nível e libera os poderes da distinção nos próximos níveis. Clique de novo para desmarcar.</p>
 				{{else}}<p class="cf-nota">Escolha uma das opções. A escolha não pode ser mudada depois.</p>{{/if}}
 				{{#if opcional}}{{#if info}}<p class="cf-nota">Opcional: clique de novo na marca para desmarcar.</p>{{/if}}{{/if}}
+				{{/if}}
 				{{#each internas}}<div class="cf-nivel-interna">
 					<h5>{{poder}}: {{titulo}}</h5>
 					{{#if magia}}<p class="cf-nota"><i class="fa-solid fa-wand-sparkles"></i> Escolhida no passo Magias, junto com as magias da classe.</p>
@@ -422,6 +440,64 @@
 			<span class="cf-pendencia ok"></span>
 			{{/unless}}
 		</footer>
+
+		{{#if slideout}}
+		<div class="cf-slideout-fundo" data-action="fecharSlideout"></div>
+		<div class="cf-slideout {{#if slideout.animar}}animar{{/if}}" tabindex="-1">
+			<header class="cf-slideout-cabecalho">
+				<button type="button" class="cf-slideout-fechar" data-action="fecharSlideout" title="Fechar (Esc)">
+					<i class="fa-solid fa-arrow-right"></i>
+				</button>
+				<h3>{{slideout.titulo}} <small>{{slideout.total}}</small></h3>
+			</header>
+			<div class="cf-duas">
+				<div class="cf-lista cf-lista-filtravel">
+					<input type="search" class="cf-filtro cf-filtro-lista" data-filtro="distincao" placeholder="Buscar distinção…" value="{{slideout.filtro}}" aria-label="Buscar distinção pelo nome">
+					{{#each slideout.grupos}}
+					<section class="cf-grupo">
+						<h4 class="cf-grupo-titulo">{{titulo}} <small>{{cards.length}}</small></h4>
+						<div class="cf-cards cf-cards-coluna">
+							{{#each cards}}
+							<button type="button" class="cf-card {{#if selecionado}}selecionado{{/if}} {{#if foco}}foco{{/if}} {{#if bloqueado}}bloqueado{{/if}}"
+								data-action="focarDistincao" data-uuid="{{valor}}" data-busca="{{nome}} {{sub}}">
+								{{#if img}}<img src="{{img}}" alt="">{{/if}}
+								<span class="cf-card-texto">
+									<span class="cf-card-nome">{{nome}}</span>
+									<span class="cf-card-sub">{{sub}}</span>
+								</span>
+							</button>
+							{{/each}}
+						</div>
+					</section>
+					{{/each}}
+					<p class="cf-vazio cf-sem-resultado" hidden>Nenhuma distinção com esse nome.</p>
+				</div>
+				<aside class="cf-info">
+					{{#with slideout.info}}
+					<h3>{{#if img}}<img src="{{img}}" alt="">{{/if}} {{nome}}</h3>
+					{{#if livro}}<p class="cf-fonte">{{livro}}</p>{{/if}}
+					{{#if jaTem}}
+					<p class="cf-nota"><i class="fa-solid fa-check"></i> O personagem já tem a marca desta distinção.</p>
+					{{else if escolhida}}
+					<button type="button" class="cf-escolher" data-action="removerDistincao"><i class="fa-solid fa-xmark"></i> Desmarcar a distinção</button>
+					{{else if disponivel}}
+					<button type="button" class="cf-primario cf-escolher" data-action="escolherDistincao" data-uuid="{{valor}}"><i class="fa-solid fa-check"></i> Admitir em {{nome}}</button>
+					{{/if}}
+					<h4 class="cf-distincao-titulo"><i class="fa-solid fa-scroll"></i> Requisitos para admissão</h4>
+					{{#if admissao}}
+					<div class="cf-descricao cf-distincao-admissao">{{{admissao}}}</div>
+					{{else}}
+					<p class="cf-aviso"><i class="fa-solid fa-book"></i> Os requisitos de admissão desta distinção não estão cadastrados no módulo. Confira no livro{{#if livro}} ({{livro}}){{/if}} e combine com o mestre.</p>
+					{{/if}}
+					<h4 class="cf-distincao-titulo"><i class="fa-solid fa-award"></i> Marca: {{marca}}</h4>
+					<div class="cf-descricao">{{{descricao}}}</div>
+					{{else}}
+					<p class="cf-vazio">Clique numa distinção para ver os requisitos de admissão e a marca.</p>
+					{{/with}}
+				</aside>
+			</div>
+		</div>
+		{{/if}}
 	</section>
 </div>
 {{/if}}

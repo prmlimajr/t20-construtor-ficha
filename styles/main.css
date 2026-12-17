@@ -1232,3 +1232,20 @@
 .t20-construtor .cf-fundamentalismo { margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--cf-ouro); background: rgba(0, 0, 0, 0.2); }
 .t20-construtor .cf-fundamentalismo h5 { margin: 0 0 4px; font-size: 14px; }
 .t20-construtor .cf-fundamentalismo p { margin: 4px 0; }
+
+/* Subir de nível: admissão em distinção (botão que abre o slideout e o painel com os requisitos) */
+.t20cf-nivel .cf-nivel-distincao { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 6px; }
+.t20cf-nivel .cf-distincao-titulo {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin: 12px 0 4px;
+	color: var(--cf-ouro);
+	border-bottom: 1px solid var(--cf-borda);
+	padding-bottom: 2px;
+}
+.t20cf-nivel .cf-distincao-admissao {
+	padding: 6px 10px;
+	border-left: 3px solid var(--cf-ouro);
+	background: rgba(0, 0, 0, 0.2);
+}

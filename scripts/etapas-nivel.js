@@ -9,7 +9,8 @@ import { poderSelecionavel, fonteDe } from "./dados.js";
 import { MODULE_ID } from "./regras.js";
 import { lerFicha } from "./ficha-atual.js";
 import { poderRacialPermitido } from "./poderes-raciais.js";
-import { poderDistincaoPermitido, ehPoderDeDistincao, distincaoDoPoder, marcasDeAdmissao } from "./distincoes.js";
+import { poderDistincaoPermitido, ehPoderDeDistincao, distincaoDoPoder, marcasDeAdmissao, separarAdmissao, admissaoDoLivro } from "./distincoes.js";
+import { carregarDadosNivel } from "./dados-nivel.js";
 import {
 	montarNivel, pendenciaNivel, montarPlano, variantesDe, classesParaSubir, vagasEfetivas, progressaoDe,
 	magiasDisponiveis, escolasEfetivas, conferirVagas, circuloDe, tiposDasVagas, internasAtivas, escolhaAtiva
@@ -50,6 +51,9 @@ function homebrewAumento() {
 	}
 }
 
+/** Id da escolha de admissão em distinção (nivel.js). */
+const ID_ADMISSAO = "admissaoDistincao";
+
 const rotuloEscola = (k) => game.i18n.localize(CONFIG.T20?.spellSchools?.[k] ?? k);
 
 export class EtapasNivel {
@@ -64,6 +68,8 @@ export class EtapasNivel {
 		this.dados = dados;
 		this.progressao = progressao;
 		this.lerPreRequisito = lerPreRequisito;
+		/** Requisitos de admissão do livro (data/admissoes.json); carregados na primeira vez que o slideout abre. */
+		this.admissoes = null;
 		this._html = new Map();
 		this.limparEscolhas();
 	}
@@ -86,6 +92,7 @@ export class EtapasNivel {
 		this.magias = []; // uuids das magias escolhidas
 		this.escolas = []; // escolas escolhidas agora (ficha sem as escolas gravadas)
 		this.focoMagia = null;
+		this.focoDistincao = null; // uuid da marca em destaque no slideout de distinções
 		this.filtros = {};
 	}
 
@@ -312,6 +319,8 @@ export class EtapasNivel {
 				id: e.id,
 				titulo: e.titulo,
 				...(e.opcional ? { opcional: true } : {}),
+				// admissão em distinção: a lista é longa e fica no slideout (botão), com os requisitos de admissão
+				...(e.id === ID_ADMISSAO ? { slideout: true, marcada: marcada ? this.nomeMarca(marcada.doc) : null } : {}),
 				// "Caminho do Cavaleiro: Bastião" → "Bastião" (o título já diz qual é a escolha)
 				opcoes: e.opcoes.map((o) => ({
 					valor: o.doc.uuid, nome: o.nome.replace(new RegExp(`^${e.titulo}:\\s*`, "i"), ""), selecionado: o === marcada,
@@ -568,6 +577,83 @@ export class EtapasNivel {
 		this.classeAlvo = valor;
 		this.limparEscolhasDoNivel();
 		return true;
+	}
+
+	/** Nome da distinção de uma marca (as do construtor trazem em .distincao; as do suplemento, pela pasta). */
+	distincaoDaMarca(doc) {
+		return distincaoDoPoder(this.dados, doc) ?? doc?.distincao ?? null;
+	}
+
+	/** "Distinção: Marca" (ou só a marca, se a distinção não for conhecida). */
+	nomeMarca(doc) {
+		const d = this.distincaoDaMarca(doc);
+		return d ? `${d}: ${doc.name}` : doc.name;
+	}
+
+	/** Tira a admissão em distinção escolhida neste nível. */
+	desmarcarDistincao() {
+		delete this.selecoes[ID_ADMISSAO];
+	}
+
+	/** Admissão na distinção da marca (uuid). */
+	escolherDistincao(uuid) {
+		if (this.selecoes[ID_ADMISSAO] !== uuid) this.selecionar(ID_ADMISSAO, uuid);
+		this.focoDistincao = uuid;
+	}
+
+	/** Marca em destaque no slideout de distinções (não escolhe). */
+	focarDistincao(uuid) {
+		this.focoDistincao = uuid;
+	}
+
+	/**
+	 * Slideout "Admissão em distinção": todas as distinções (uma marca cada), agrupadas por livro. As que
+	 * a ficha já tem aparecem bloqueadas. O painel mostra os requisitos de admissão da marca em destaque
+	 * (quando o compêndio os traz) e a descrição da marca.
+	 */
+	async ctxSlideoutDistincoes(calculo = this.calcular()) {
+		const { ficha, nivel } = calculo;
+		const escolha = nivel?.escolhas?.find((e) => e.id === ID_ADMISSAO);
+		if (!escolha) return null;
+		const escolhida = this.selecoes[ID_ADMISSAO] ?? null;
+		const disponiveis = new Set(escolha.opcoes.map((o) => o.doc.uuid));
+		const marcas = marcasDeAdmissao(this.dados, this.dados.poderes, (p) => poderSelecionavel(this.dados, p));
+		const foco = marcas.find((m) => m.uuid === this.focoDistincao) ?? marcas.find((m) => m.uuid === escolhida) ?? null;
+		const cards = marcas.map((m) => {
+			const jaTem = ficha.temPoder(m.name);
+			const fonte = fonteDe(this.dados, m) || "Distinções novas";
+			return {
+				valor: m.uuid, nome: this.distincaoDaMarca(m) ?? m.name, img: m.img, fonte,
+				sub: jaTem ? `${m.name} · já está na ficha` : m.name,
+				selecionado: m.uuid === escolhida,
+				foco: m.uuid === foco?.uuid,
+				bloqueado: jaTem || !disponiveis.has(m.uuid)
+			};
+		});
+		const grupos = agruparPorLivro(cards).map((g) => ({ titulo: g.titulo === "Tormenta20 — Jogo do Ano" ? "Outras distinções" : g.titulo, cards: g.itens }));
+		let info = null;
+		if (foco) {
+			// requisitos: os do livro (data/admissoes.json) e, sem eles, o parágrafo "Admissão." da própria
+			// marca (distinções do construtor); com os do livro, a descrição da marca fica inteira
+			this.admissoes ??= await carregarDadosNivel().then((d) => d.admissoes ?? {}, () => ({}));
+			const descricao = foco.system?.description?.value;
+			const doLivro = admissaoDoLivro(this.admissoes, foco.name);
+			const { admissao, resto } = doLivro ? { admissao: doLivro, resto: descricao } : separarAdmissao(descricao);
+			const livro = foco.system?.source || fonteDe(this.dados, foco) || "";
+			info = {
+				valor: foco.uuid,
+				nome: this.distincaoDaMarca(foco) ?? foco.name,
+				marca: foco.name,
+				img: foco.img,
+				livro,
+				admissao: admissao ? await enriquecer(admissao) : null,
+				descricao: await enriquecer(resto),
+				escolhida: foco.uuid === escolhida,
+				jaTem: ficha.temPoder(foco.name),
+				disponivel: disponiveis.has(foco.uuid)
+			};
+		}
+		return { titulo: escolha.titulo, grupos, info, filtro: this.filtros.distincao ?? "", total: cards.length };
 	}
 
 	/** Poder em destaque no painel (não escolhe). */

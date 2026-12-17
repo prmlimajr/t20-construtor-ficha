@@ -28,6 +28,8 @@ export class SubirNivel extends HandlebarsApplicationMixin(ApplicationV2) {
 		// plano (árvore de builds): o nó do próximo nível preenche as escolhas ao abrir e depois de cada nível
 		this.plano = null;
 		this.planoPreparado = false;
+		/** Slideout aberto (admissão em distinção): { animar } ou null */
+		this.slideout = null;
 	}
 
 	// dados carregados ficam nas etapas (que fazem as contas)
@@ -62,12 +64,17 @@ export class SubirNivel extends HandlebarsApplicationMixin(ApplicationV2) {
 			compendioClasses: SubirNivel.#compendioClasses,
 			salvarPlano: SubirNivel.#salvarPlano,
 			abrirBuilds: SubirNivel.#abrirBuilds,
-			limparPlano: SubirNivel.#limparPlano
+			limparPlano: SubirNivel.#limparPlano,
+			abrirDistincoes: SubirNivel.#abrirDistincoes,
+			fecharSlideout: SubirNivel.#fecharSlideout,
+			focarDistincao: SubirNivel.#focarDistincao,
+			escolherDistincao: SubirNivel.#escolherDistincao,
+			removerDistincao: SubirNivel.#removerDistincao
 		}
 	};
 
 	static PARTS = {
-		main: { template: `${TPL}/subir-nivel.hbs`, scrollable: [".cf-lista", ".cf-info", ".cf-conteudo"] }
+		main: { template: `${TPL}/subir-nivel.hbs`, scrollable: [".cf-lista", ".cf-info", ".cf-conteudo", ".cf-slideout .cf-lista", ".cf-slideout .cf-info"] }
 	};
 
 	get title() {
@@ -105,9 +112,19 @@ export class SubirNivel extends HandlebarsApplicationMixin(ApplicationV2) {
 			manual: !!this.actor.getFlag("tormenta20", "lvlconfig")?.manual,
 			ocupado: this.ocupado
 		};
+		const contexto = await this.etapas.contexto(calculo);
+		// o slideout de distinções só existe no passo Nível (e só se o nível tem a admissão)
+		let slideout = null;
+		if (this.slideout && contexto.passo === "nivel") {
+			slideout = await this.etapas.ctxSlideoutDistincoes(calculo);
+			if (slideout) slideout.animar = this.slideout.animar;
+			this.slideout.animar = false;
+		}
+		if (!slideout) this.slideout = null;
 		return {
 			...base,
-			...(await this.etapas.contexto(calculo)),
+			...contexto,
+			...(slideout ? { slideout } : {}),
 			plano: this.plano,
 			// salvar como plano: só com o nível completo
 			salvarPlano: !!calculo.nivel && !this.etapas.pendencia(calculo.nivel)
@@ -164,6 +181,17 @@ export class SubirNivel extends HandlebarsApplicationMixin(ApplicationV2) {
 			filtro.addEventListener("input", aplicar);
 			aplicar();
 		}
+		const slide = this.element.querySelector(".cf-slideout");
+		if (slide) {
+			slide.addEventListener("keydown", (ev) => {
+				if (ev.key !== "Escape") return;
+				ev.stopPropagation();
+				this.slideout = null;
+				this.render();
+			});
+			// foco no slideout (para o Esc), sem rolar: no início da animação ele ainda está fora da tela
+			if (context.slideout?.animar) (slide.querySelector(".cf-filtro") ?? slide).focus({ preventScroll: true });
+		}
 		this.element.querySelector("input[name=anotacao]")?.addEventListener("input", (ev) => {
 			this.etapas.anotacao = ev.target.value;
 		});
@@ -177,17 +205,20 @@ export class SubirNivel extends HandlebarsApplicationMixin(ApplicationV2) {
 	/* ---------- Ações ---------- */
 
 	static #irPara(event, target) {
+		this.slideout = null;
 		this.etapas.irPara(target.dataset.passo);
 		this.render();
 	}
 
 	static #avancar() {
+		this.slideout = null;
 		const aviso = this.etapas.avancar();
 		if (aviso) return ui.notifications.warn(aviso);
 		this.render();
 	}
 
 	static #voltar() {
+		this.slideout = null;
 		this.etapas.voltar();
 		this.render();
 	}
@@ -274,6 +305,35 @@ export class SubirNivel extends HandlebarsApplicationMixin(ApplicationV2) {
 	static #limparPlano() {
 		this.etapas.limparEscolhas();
 		this.plano = null;
+		this.render();
+	}
+
+	/* ---------- Slideout: admissão em distinção ---------- */
+
+	static #abrirDistincoes() {
+		this.slideout = { animar: true };
+		this.render();
+	}
+
+	static #fecharSlideout() {
+		this.slideout = null;
+		this.render();
+	}
+
+	/** Clique numa distinção: o painel mostra os requisitos de admissão e a marca (não escolhe). */
+	static #focarDistincao(event, target) {
+		this.etapas.focarDistincao(target.dataset.uuid);
+		this.render();
+	}
+
+	static #escolherDistincao(event, target) {
+		this.etapas.escolherDistincao(target.dataset.uuid);
+		this.slideout = null;
+		this.render();
+	}
+
+	static #removerDistincao() {
+		this.etapas.desmarcarDistincao();
 		this.render();
 	}
 

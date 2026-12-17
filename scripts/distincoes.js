@@ -5,6 +5,8 @@
  * Cozinheiro / Ingredientes Monstruosos" → "Mestre Cozinheiro" (o subtipo nem sempre é o nome dela).
  * Funções puras, sem Foundry.
  */
+import { normalizar } from "./regras.js";
+
 const RE_MARCA = /\(marca\)\s*$/i;
 
 export function ehMarca(poder) {
@@ -75,4 +77,41 @@ export function marcasDeAdmissao(dados, poderes, permitido = () => true) {
 /** Poderes de distinção que entram na lista de poderes gerais (todos menos as marcas). */
 export function ehPoderDeDistincao(dados, poder) {
 	return !!distincaoDoPoder(dados, poder) && poder.type === "poder" && !ehMarca(poder) && ["geral", "distincao"].includes(poder.system?.tipo);
+}
+
+/**
+ * Separa da descrição da marca o que fala da admissão na distinção. As marcas do construtor trazem um
+ * parágrafo "<strong>Admissão.</strong> …"; as do suplemento, em geral, não trazem (só os benefícios da
+ * marca); algumas citam a admissão no meio do texto (Amalkhan): esse parágrafo vai para a admissão.
+ * @returns {{admissao: string|null, resto: string}} HTML
+ */
+export function separarAdmissao(html) {
+	const texto = String(html ?? "");
+	const paragrafos = texto.match(/<p\b[^>]*>[\s\S]*?<\/p>/gi) ?? [];
+	const titulo = /^<p\b[^>]*>\s*<(strong|b)>\s*admiss[aã]o\.?\s*<\/\1>\s*/i;
+	const comTitulo = paragrafos.filter((p) => titulo.test(p));
+	const escolhidos = comTitulo.length ? comTitulo : paragrafos.filter((p) => /admiss[aã]o/i.test(p.replace(/<[^>]+>/g, "")));
+	if (!escolhidos.length) return { admissao: null, resto: texto };
+	let resto = texto;
+	for (const p of escolhidos) resto = resto.replace(p, "");
+	const admissao = escolhidos.map((p) => p.replace(titulo, "<p>")).join("");
+	return { admissao, resto: resto.trim() };
+}
+
+const indicesAdmissao = new WeakMap();
+
+/**
+ * Requisitos de admissão do livro (data/admissoes.json) para uma marca, ou null. A chave é o nome da
+ * marca sem "(Marca)", comparado sem acentos e sem diferença de maiúsculas ("Desprezar os Pequenos (marca)",
+ * "Tradição da Cura (Marca)" no compêndio).
+ * @param {Object<string, {distincao: string, admissao: string}>} admissoes
+ * @returns {string|null} HTML
+ */
+export function admissaoDoLivro(admissoes, nomeMarca) {
+	if (!admissoes) return null;
+	if (!indicesAdmissao.has(admissoes)) {
+		indicesAdmissao.set(admissoes, new Map(Object.entries(admissoes).map(([k, v]) => [normalizar(k), v.admissao])));
+	}
+	const chave = normalizar(String(nomeMarca ?? "").replace(RE_MARCA, "").trim());
+	return indicesAdmissao.get(admissoes).get(chave) ?? null;
 }
