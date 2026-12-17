@@ -74,6 +74,9 @@
 			{{#if bloqueio}}
 			<p class="cf-aviso"><i class="fa-solid fa-circle-info"></i> {{bloqueio}}</p>
 			{{else}}
+			{{#if criacao}}
+			<p class="cf-aviso"><i class="fa-solid fa-hourglass-half"></i> Criação do personagem: pela idade, ele começa no {{criacao.alvo}}º nível. Falta{{#if criacao.varios}}m{{/if}} {{criacao.faltam}} nível(is); o assistente só fecha quando a criação terminar.</p>
+			{{/if}}
 			{{#if manual}}
 			<p class="cf-aviso"><i class="fa-solid fa-triangle-exclamation"></i> A ficha está com PV/PM em modo manual (configuração de nível do sistema): os máximos não serão recalculados.</p>
 			{{/if}}

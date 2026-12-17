@@ -3,6 +3,7 @@
  */
 import { poder } from "../../dados.js";
 import { ATRIBUTOS, NOMES_ATRIBUTOS, sinal } from "../../regras.js";
+import { rotuloPericia } from "../comum.js";
 
 export const passo = {
 	id: "idade",
@@ -17,6 +18,17 @@ export const passo = {
 		const e = this.estado;
 		const f = this.faixaIdade;
 		if (!f) return null;
+		// Origem em Construção (adolescente): um benefício da origem profissional sai da ficha (ou, se ela
+		// tem um benefício só, o treinamento numa perícia de classe)
+		if (this.origemEmConstrucao) {
+			if (this.perdePericiaPorIdade) {
+				if (!this.periciaPerdida) return "Origem em Construção: escolha a perícia de classe que perde o treinamento.";
+			} else if (!this.beneficioExcluido) {
+				return this.beneficiosExcluiveis().length
+					? "Origem em Construção: escolha o benefício da origem profissional que sai da ficha."
+					: "Origem em Construção: escolha os benefícios da origem profissional antes (passo Origem).";
+			}
+		}
 		const n = this.complicacoesIdadeExigidas();
 		const tem = e.idade?.complicacoes?.length ?? 0;
 		if (tem !== n) return n ? `Escolha ${n === 1 ? "1 complicação" : `${n} complicações`} de idade (${tem} escolhida${tem === 1 ? "" : "s"}).` : "Desmarque as complicações de idade.";
@@ -63,10 +75,12 @@ export class Tela {
 				atributos: atributos.join(", "),
 				poderes: poderes.filter(Boolean),
 				niveisExtras: f.niveisExtras ?? 0,
+				nivelFinal: 1 + (f.niveisExtras ?? 0),
 				anos: e.idade?.anos ?? "",
 				semOrigem: f.beneficiosOrigem === 0,
-				umBeneficio: f.beneficiosOrigem === 1,
-				menosPericia: escolhida && this.menosPericiaPorIdade,
+				origemEmConstrucao: !!f.origemEmConstrucao,
+				construcao: escolhida && this.origemEmConstrucao ? this.ctxOrigemEmConstrucao() : null,
+				semAumentoFisico: !!f.semAumentoFisico,
 				trocaZera: !escolhida && ((e.idade?.complicacoes?.length ?? 0) > 0 || !!e.idade?.poderGeral),
 				qtdComplicacoes: qtd,
 				qtdEscolhidas: marcadas.length,
@@ -88,6 +102,33 @@ export class Tela {
 			longevidade: longevidade !== 1 ? (longevidade > 1 ? `Raça longeva: idades ×${longevidade} a partir de adulto.` : `Raça de vida curta: idades ×${String(longevidade).replace(".", ",")}.`) : "",
 			escolhidaNome: atual?.nome ?? "",
 			info
+		};
+	}
+
+	/** Origem em Construção: os benefícios da origem profissional para excluir um, ou a perícia de classe a perder. */
+	ctxOrigemEmConstrucao() {
+		const e = this.estado;
+		const origem = this.origemPrincipal?.def.nome ?? "";
+		if (this.perdePericiaPorIdade) {
+			const perdiveis = this.periciasClassePerdiveis();
+			return {
+				origem, perdePericia: true,
+				pericia: perdiveis.length ? {
+					campo: "idade.perderPericia",
+					lista: `pericias:${perdiveis.join("|")}`,
+					titulo: "Perícia de classe que perde o treinamento",
+					escolhido: this.periciaPerdida ? rotuloPericia(this.periciaPerdida) : ""
+				} : null
+			};
+		}
+		const excluido = this.beneficioExcluido;
+		return {
+			origem, perdePericia: false,
+			beneficios: this.beneficiosExcluiveis().map((b) => ({
+				...b,
+				// a 2ª vez da Herança: excluir o poder tira só a 2ª vez, então os dois cartões ficam marcados
+				selecionado: b.id === e.idade?.excluirBeneficio || b.id === excluido
+			}))
 		};
 	}
 

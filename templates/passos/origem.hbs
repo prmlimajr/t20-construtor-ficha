@@ -69,7 +69,7 @@
 		<div class="cf-bloco">
 			<h4>Escolha {{info.rotuloBeneficios}} <small>({{info.escolhidos}}/{{info.qtdBeneficios}})</small></h4>
 			{{#each info.beneficios}}
-			{{> "modules/t20-construtor-ficha/templates/partes/poder-selecionavel.hbs" nome=nome rotulo=tipo atributo=atributo detalhe=detalhe img=info.img descricao=info.descricao grupo=grupo selecionado=selecionado bloqueado=bloqueado motivo="Já treinada" campo=../info.campoBeneficios valor=id limite=../info.qtdBeneficios}}
+			{{> "modules/t20-construtor-ficha/templates/partes/poder-selecionavel.hbs" nome=nome rotulo=tipo atributo=atributo detalhe=detalhe img=info.img descricao=info.descricao grupo=grupo grupo2=grupo2 selecionado=selecionado bloqueado=bloqueado motivo="Já treinada" campo=../info.campoBeneficios valor=id limite=../info.qtdBeneficios}}
 			{{/each}}
 		</div>
 		{{/if}}

@@ -20,9 +20,9 @@
 		<ol class="cf-passos">
 			{{#each passos}}
 			<li>
-				<button type="button" class="cf-passo {{#if atual}}atual{{/if}} {{#if feito}}feito{{/if}}"
-					data-action="irPara" data-indice="{{indice}}" {{#unless acessivel}}disabled{{/unless}}>
-					<span class="cf-num">{{#if feito}}<i class="fa-solid fa-check"></i>{{else}}{{numero}}{{/if}}</span>
+				<button type="button" class="cf-passo {{#if atual}}atual{{/if}} {{#if feito}}feito{{/if}} {{#if problema}}problema{{/if}}"
+					data-action="irPara" data-indice="{{indice}}" {{#unless acessivel}}disabled{{/unless}} {{#if problema}}title="{{problema}}"{{/if}}>
+					<span class="cf-num">{{#if problema}}<i class="fa-solid fa-triangle-exclamation"></i>{{else if feito}}<i class="fa-solid fa-check"></i>{{else}}{{numero}}{{/if}}</span>
 					<span>{{titulo}}</span>
 				</button>
 			</li>

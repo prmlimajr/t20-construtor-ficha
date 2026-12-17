@@ -22,9 +22,10 @@ export const passo = {
 		if (e.periciasClasse.length !== r.numero) {
 			return `Escolha ${r.numero} perícias da classe (${e.periciasClasse.length} escolhidas).`;
 		}
-		const nInt = Math.max(0, this.atributoFinal("int"));
+		const nInt = this.qtdPericiasInt;
 		if (e.periciasInt.length !== nInt) {
-			return `Escolha ${nInt} perícias por Inteligência (${e.periciasInt.length} escolhidas).`;
+			const daOrigem = this.origemAtr("int") ? " (inclui o +1 em Inteligência da origem)" : "";
+			return `Escolha ${nInt} perícias por Inteligência${daOrigem} (${e.periciasInt.length} escolhidas).`;
 		}
 		return this.pendenciaEscolhas(this.escolhasDeClasse(["especialista"]));
 	},
@@ -101,12 +102,13 @@ export class Tela {
 			tituloSlideout: "Escolha uma perícia da classe"
 		}));
 		const jaInt = this.periciasTreinadas({ ate: "int" });
-		const nInt = Math.max(0, this.atributoFinal("int"));
+		const nInt = this.qtdPericiasInt;
+		const daOrigem = this.origemAtr("int") ? " (com o +1 da origem)" : "";
 		const int = secao({
 			titulo: "Perícias por Inteligência", campo: "periciasInt", escolhidas: e.periciasInt,
 			opcoes: todas.filter((k) => !jaInt.has(k)), qtd: nInt,
 			tituloSlideout: "Escolha uma perícia (qualquer uma)",
-			nota: nInt ? `Inteligência ${sinal(this.atributoFinal("int"))}: ${nInt} perícia(s), qualquer uma.` : "Sua Inteligência não concede perícias adicionais."
+			nota: nInt ? `Inteligência ${sinal(this.atributoExibido("int"))}${daOrigem}: ${nInt} perícia(s), qualquer uma.` : "Sua Inteligência não concede perícias adicionais."
 		});
 		secoes.push(int);
 		const esp = this.ctxEspecialista();

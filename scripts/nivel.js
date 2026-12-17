@@ -12,6 +12,9 @@ export const NIVEL_MAXIMO = 20;
 export const patamarDe = (nivel) => (nivel <= 4 ? 1 : nivel <= 10 ? 2 : nivel <= 16 ? 3 : 4);
 /** Nomes dos poderes de Aumento de Atributo, um por atributo (compêndio do sistema: poder de classe "Geral"). */
 export const AUMENTOS_DE_ATRIBUTO = ["Força", "Destreza", "Constituição", "Inteligência", "Sabedoria", "Carisma"].map((a) => `Aumento de Atributo (${a})`);
+/** Aumentos de Atributo dos atributos físicos (Velho e Ancião não podem escolher). */
+const AUMENTOS_FISICOS = new Set(AUMENTOS_DE_ATRIBUTO.slice(0, 3).map(normalizar));
+const aumentoFisico = (nome) => AUMENTOS_FISICOS.has(normalizar(nome));
 const ehAumentoDeAtributo = (nome) => /^aumento de atributo\b/.test(normalizar(nome));
 
 /** Nomes usados nos pré-requisitos que se referem a outro poder ("Pré-requisito: Bruxo"). */
@@ -177,7 +180,9 @@ export function montarNivel({
 	if (aumentosPatamar && patamarNovo) {
 		for (let n = 1; n <= aumentosPatamar; n++) {
 			const titulo = aumentosPatamar > 1 ? `Aumento de Atributo do patamar (${n}º)` : "Aumento de Atributo do patamar";
-			defsEscolhas.push({ id: `aumentoAtributo${n}`, titulo, opcoes: AUMENTOS_DE_ATRIBUTO, distinto: "aumentoAtributo", repetivel: true });
+			// Velho e Ancião: só os atributos mentais
+			const opcoes = ficha.semAumentoFisico ? AUMENTOS_DE_ATRIBUTO.filter((n) => !aumentoFisico(n)) : AUMENTOS_DE_ATRIBUTO;
+			defsEscolhas.push({ id: `aumentoAtributo${n}`, titulo, opcoes, distinto: "aumentoAtributo", repetivel: true });
 		}
 	}
 	const escolhas = defsEscolhas.map((e) => {
@@ -331,7 +336,8 @@ export function montarNivel({
 		// poderes que pedem uma escolha de lista (Afinidade Maior: o elemento; Pacto Elemental: o guia)
 		const escolha = escolhaDoPoder(doc.name, projetada);
 		const auto = ajusteAutomatico(doc.name, ficha);
-		if (noPatamar) motivo = "Você já aumentou este atributo neste patamar.";
+		if (ficha.semAumentoFisico && aumentoFisico(doc.name)) motivo = "Pela idade (Velho ou Ancião), você não pode escolher Aumento de Atributo para atributos físicos.";
+		else if (noPatamar) motivo = "Você já aumentou este atributo neste patamar.";
 		else if (jaTem && !repetivel) motivo = "Você já tem este poder.";
 		else if (limite && vezes >= limite) motivo = `Você já escolheu este poder ${vezes} vezes (o máximo é ${limite}).`;
 		else if (!r.ok) motivo = `Pré-requisito não atendido: ${r.falhas.join(", ")}.`;

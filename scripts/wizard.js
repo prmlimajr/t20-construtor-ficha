@@ -32,7 +32,7 @@ export const TEMPLATES_PASSOS = [
 function estadoInicial(actor) {
 	const zeros = Object.fromEntries(ATRIBUTOS.map((k) => [k, 0]));
 	const vazio = Object.fromEntries(ATRIBUTOS.map((k) => [k, ""]));
-	const origem = () => ({ nome: "", beneficios: [], grupos: {}, escolhasPoder: {}, itens: {}, amnPericia: "", amnPoder: "" });
+	const origem = () => ({ nome: "", beneficios: [], grupos: {}, escolhasPoder: {}, escolhasMagia: {}, itens: {}, amnPericia: "", amnPoder: "" });
 	return {
 		versao: 1,
 		alcancado: 0,
@@ -78,8 +78,12 @@ function estadoInicial(actor) {
 		/** Complicação escolhida (uuid; no máximo uma) e o poder geral que ela concede. */
 		complicacoes: [],
 		complicacaoPoder: "",
-		/** Idades Variadas (regra opcional): faixa etária, idade em anos, complicações de idade e o poder geral do adulto. */
-		idade: { faixa: "jovem", anos: "", complicacoes: [], poderGeral: "" },
+		/**
+		 * Idades Variadas (regra opcional): faixa etária, idade em anos, complicações de idade, o poder geral do
+		 * adulto e, na Origem em Construção (adolescente), o benefício da origem profissional excluído ou a
+		 * perícia de classe que perde o treinamento (origem de um benefício só).
+		 */
+		idade: { faixa: "jovem", anos: "", complicacoes: [], poderGeral: "", excluirBeneficio: "", perderPericia: "" },
 		/** Objetivo heroico (regra opcional): tipo (objetivos.js; "" = nenhum) e o texto do jogador. */
 		objetivo: { tipo: "", detalhe: "" },
 		equip: { arma: "", armaMarcial: "", armadura: "" },
@@ -218,13 +222,16 @@ export class ConstrutorFicha extends HandlebarsApplicationMixin(ApplicationV2) {
 		const passos = this.passos();
 		this.indice = Math.min(this.indice, passos.length - 1);
 		const atual = passos[this.indice];
+		// na Revisão, os passos que impedem a criação ficam marcados na barra lateral (com o motivo)
+		const problemas = atual.id === "revisao" ? this.problemasRevisao() : null;
 		const ctx = {
 			passos: passos.map((p, i) => ({
 				...p,
 				indice: i,
 				numero: i + 1,
 				atual: i === this.indice,
-				feito: i < this.indice || (i <= this.estado.alcancado && !this.pendencia(p)),
+				feito: !problemas?.has(i) && (i < this.indice || (i <= this.estado.alcancado && !this.pendencia(p))),
+				problema: problemas?.get(i) ?? null,
 				acessivel: i <= this.estado.alcancado
 			})),
 			passo: { ...atual, template: `${TPL}/passos/${atual.id}.hbs` },
@@ -473,6 +480,7 @@ export class ConstrutorFicha extends HandlebarsApplicationMixin(ApplicationV2) {
 		if (campo.endsWith(".beneficios") && i >= 0 && valor.startsWith("poder:")) {
 			const sub = campo.split(".")[1];
 			delete this.estado.origens[sub].escolhasPoder?.[valor.slice(6)];
+			delete this.estado.origens[sub].escolhasMagia?.[valor.slice(6)];
 			// desmarcar a Herança desmarca também a 2ª vez dela
 			const j = lista.indexOf(`poder2:${valor.slice(6)}`);
 			if (j >= 0) lista.splice(j, 1);
@@ -505,17 +513,31 @@ export class ConstrutorFicha extends HandlebarsApplicationMixin(ApplicationV2) {
 		if (this.actor.items.some((i) => i.type === "race" || i.type === "classe")) {
 			return ui.notifications.error("Esta ficha já tem raça ou classe. Remova-as antes de usar o construtor.");
 		}
+		const plano = this.plano();
+		// Idades Variadas (Maduro, Velho, Ancião): a criação só termina depois de subir os níveis extras
+		const nivelFinal = 1 + (plano.niveisExtras ?? 0);
+		if (plano.niveisExtras > 0) {
+			const ok = await foundry.applications.api.DialogV2.confirm({
+				window: { title: "Concluir o 1º nível" },
+				content: `<p>Pela idade, ${foundry.utils.escapeHTML?.(plano.nome) ?? plano.nome} começa no <strong>${nivelFinal}º nível</strong>.</p>
+					<p>O 1º nível vai para a ficha agora e, em seguida, abre o assistente de subir de nível. A criação só termina quando o personagem chegar ao ${nivelFinal}º nível: o assistente não fecha antes disso.</p>`,
+				yes: { label: "Concluir o 1º nível e subir", default: true },
+				no: { label: "Voltar" }
+			});
+			if (!ok) return;
+		}
 		target.disabled = true;
 		try {
-			const plano = this.plano();
 			await aplicarNaFicha(this.actor, plano, this.dados);
-			ui.notifications.info(`${this.actor.name} está pronto para a aventura!`);
 			await this.close();
-			this.actor.sheet.render(true);
-			// Idades Variadas: faixas que começam acima do 1º nível abrem o assistente de subir de nível
-			if (plano.niveisExtras > 0 && game.settings.get(MODULE_ID, "subirNivel")) {
-				ui.notifications.info(`${this.actor.name} começa ${plano.niveisExtras === 1 ? "1 nível" : `${plano.niveisExtras} níveis`} acima do grupo pela idade: suba agora no assistente.`);
-				game.modules.get(MODULE_ID).api?.subirNivel?.(this.actor);
+			if (plano.niveisExtras > 0) {
+				// o assistente abre antes da ficha (a ficha, ao abrir, também o reabriria)
+				ui.notifications.info(`1º nível concluído. Suba até o ${nivelFinal}º nível para terminar a criação de ${this.actor.name}.`);
+				await game.modules.get(MODULE_ID).api?.subirNivel?.(this.actor);
+				this.actor.sheet.render(true);
+			} else {
+				this.actor.sheet.render(true);
+				ui.notifications.info(`${this.actor.name} está pronto para a aventura!`);
 			}
 		} catch (err) {
 			console.error(`${MODULE_ID} |`, err);

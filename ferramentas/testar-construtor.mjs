@@ -134,7 +134,7 @@ function pacote(id, metadata, docs, pastas) {
 	return { collection: id, metadata: { ...metadata, id }, documentName: "Item", folders: pastas, getDocuments: async () => docs, index: docs };
 }
 const packs = new Map();
-for (const n of ["racas", "classes", "poderes", "magias", "equipamentos"]) packs.set(`tormenta20.${n}`, lerPackSistema(n));
+for (const n of ["racas", "classes", "poderes", "magias", "equipamentos", "parceiros"]) packs.set(`tormenta20.${n}`, lerPackSistema(n));
 packs.set("tormenta20.efeitos", lerPackSistema("efeitos", "ActiveEffect"));
 
 // Suplementos de Arton (cache de ferramentas/extrair-suplemento.mjs), por compêndio
@@ -445,10 +445,10 @@ const CENARIOS = [
 	}
 ];
 
-/** Primeiro poder da classe (por nome) que a Futura Lenda pode dar sem pré-requisito. */
+/** Primeiro poder da classe (por nome; não geral nem Aumento de Atributo) que a Futura Lenda pode dar sem pré-requisito. */
 function poderDeClasseSemRequisito(wiz) {
 	const ficha = wiz.fichaProvisoria();
-	return wiz.poderesDeClasseEscolhiveis().find((p) => !wiz.preRequisito(p, ficha, { classe: true }));
+	return wiz.poderesDeClasseEscolhiveis().find((p) => p.system.tipo === "classe" && p.system.subtipo === wiz.classe?.name && !wiz.preRequisito(p, ficha, { classe: true }));
 }
 
 /* ---------- Retrato de um personagem ---------- */
@@ -750,17 +750,30 @@ if (sup) {
 	const ctx = await wiz._prepareContext();
 	const card = ctx.passo?.info?.beneficios?.find((b) => b.id === "poder:Futura Lenda") ?? (await wiz.ctxOrigem("regional")).info.beneficios.find((b) => b.id === "poder:Futura Lenda");
 	conferir(card?.grupo?.lista === "poderClasse" && card.grupo.campo === campo, `Futura Lenda: o benefício marcado não abre o slideout de poder de classe (${JSON.stringify(card?.grupo)})`);
-	conferir(/Futura Lenda: escolha o poder de classe/.test(wiz.pendencia(regional) ?? ""), `Futura Lenda: sem escolha, a pendência deveria pedir o poder (${wiz.pendencia(regional)})`);
+	conferir(/Futura Lenda: escolha o poder \(de classe ou geral\)/.test(wiz.pendencia(regional) ?? ""), `Futura Lenda: sem escolha, a pendência deveria pedir o poder (${wiz.pendencia(regional)})`);
 
-	// a lista: só poderes de Guerreiro, sem os de pré-requisito não atendido (ex.: nível mínimo)
+	// a lista: poderes de Guerreiro, os seis Aumentos de Atributo e os poderes gerais (o que a subida de nível
+	// ofereceria), sem os de pré-requisito não atendido (ex.: nível mínimo)
 	wiz.slideout = { campo, lista: "poderClasse", titulo: "x", foco: "", filtro: "" };
 	const opcoes = wiz.opcoesSlideout("poderClasse");
-	conferir(opcoes.length > 0 && opcoes.every((o) => poder(dados, o.valor)?.system.subtipo === "Guerreiro"), "Futura Lenda: a lista deveria ter só poderes de Guerreiro");
+	const tipoDe = (o) => { const p = poder(dados, o.valor); return p?.system.tipo === "geral" ? "geral" : /^Aumento de Atributo \(/.test(p?.name) ? "aumento" : p?.system.subtipo; };
+	conferir(opcoes.length > 0 && opcoes.every((o) => ["Guerreiro", "aumento", "geral"].includes(tipoDe(o))), `Futura Lenda: a lista deveria ter só poderes de Guerreiro, Aumentos de Atributo e gerais (${opcoes.filter((o) => !["Guerreiro", "aumento", "geral"].includes(tipoDe(o))).map((o) => o.valor).join(", ")})`);
+	conferir(opcoes.filter((o) => tipoDe(o) === "aumento").length === 6, "Futura Lenda: sem a homebrew, os seis Aumentos de Atributo deveriam estar na lista");
+	conferir(opcoes.some((o) => tipoDe(o) === "geral") && opcoes.some((o) => tipoDe(o) === "Guerreiro"), "Futura Lenda: a lista deveria ter poderes de Guerreiro e poderes gerais");
+	conferir(opcoes.find((o) => tipoDe(o) === "aumento")?.grupo === "Aumento de Atributo" && opcoes.find((o) => tipoDe(o) === "Guerreiro")?.grupo === "Poderes de Guerreiro", "Futura Lenda: Aumentos e poderes de classe ficam em grupos próprios no slideout");
 	const so = await wiz.ctxSlideout();
 	const ficha = wiz.fichaProvisoria();
 	const comRequisito = opcoes.map((o) => poder(dados, o.valor)).find((p) => { const r = wiz.preRequisito(p, ficha, { classe: true }); return r && !r.ok; });
 	conferir(comRequisito && so.indisponiveis > 0 && !so.cards.some((x) => x.valor === comRequisito.name), `Futura Lenda: poder com pré-requisito não atendido deveria sumir da lista (${comRequisito?.name})`);
-	console.log(`  ✓ Futura Lenda: ${opcoes.length} poderes de Guerreiro, ${so.indisponiveis} escondidos por pré-requisito`);
+	console.log(`  ✓ Futura Lenda: ${opcoes.length} poderes (classe, Aumentos de Atributo e gerais), ${so.indisponiveis} escondidos por pré-requisito`);
+	// com a homebrew do Aumento por patamar, os Aumentos saem da lista
+	{
+		const antes = configuracoes.aumentoAtributoPatamar;
+		configuracoes.aumentoAtributoPatamar = true;
+		conferir(!wiz.opcoesSlideout("poderClasse").some((o) => tipoDe(o) === "aumento"), "Futura Lenda: com a homebrew do Aumento por patamar, sem Aumentos de Atributo na lista");
+		configuracoes.aumentoAtributoPatamar = antes;
+		console.log("  ✓ Futura Lenda: com a homebrew do Aumento por patamar, os Aumentos de Atributo saem da lista");
+	}
 	if (VERBOSO) for (const o of opcoes) { const r = wiz.preRequisito(poder(dados, o.valor), ficha, { classe: true }); console.log(`      ${o.valor}: ${r ? (r.ok ? "ok" : r.falhas.join(", ")) : "sem pré-requisito"}`); }
 
 	// escolher pelo slideout: o poder entra na ficha como poder de origem e a pendência some
@@ -866,6 +879,27 @@ if (sup) {
 	const aumento = poder(dados, "Aumento de Atributo (Força)");
 	conferir(aumento.effects.some((e) => (e.system?.changes ?? e.changes ?? []).some((x) => x.key === "system.atributos.for.value" && Number(x.value) === 1)), "Aumento de Atributo (Força): +1 em Força no efeito");
 	conferir(wiz.atributoExibido("for") === forAntes + 1 && wiz.plano().atributos.for.base + wiz.plano().atributos.for.racial === wiz.atributoFinal("for"), "Aspirante a herói: +1 no resumo, sem somar de novo nos atributos gravados");
+
+	// Inteligência: a Inteligência da ficha treina mais uma perícia (o passo Perícias fica pendente até escolher)
+	const passoPericias = wiz.passos().find((p) => p.id === "pericias");
+	const nIntAntes = wiz.qtdPericiasInt;
+	wiz.estado.periciasInt = wiz.estado.periciasInt.slice(0, nIntAntes);
+	const intAntes = structuredClone(wiz.estado);
+	wiz.estado.origens.regional.escolhasPoder[aspirante] = "Aumento de Atributo (Inteligência)";
+	conferir(wiz.atributoFinal("int") >= 0, `Aspirante a herói (Inteligência): o cenário deveria ter Inteligência 0 ou mais (${wiz.atributoFinal("int")})`);
+	conferir(wiz.qtdPericiasInt === Math.max(0, wiz.atributoFinal("int") + 1), `Aspirante a herói (Inteligência): uma perícia por Inteligência a mais (${nIntAntes} → ${wiz.qtdPericiasInt})`);
+	const faltando = wiz.qtdPericiasInt - wiz.estado.periciasInt.length;
+	conferir(faltando > 0 && /Inteligência/.test(wiz.pendencia(passoPericias) ?? ""), `Aspirante a herói (Inteligência): o passo Perícias pede a perícia a mais (${wiz.pendencia(passoPericias)})`);
+	const cardInt = (await wiz.ctxOrigem("regional")).info.beneficios.find((b) => b.id === `poder:${aspirante}`);
+	conferir(/mais uma perícia/.test(cardInt?.detalhe ?? ""), `Aspirante a herói (Inteligência): o cartão avisa da perícia a mais (${cardInt?.detalhe})`);
+	const treinadas = wiz.periciasTreinadas();
+	const livres = Object.keys(CONFIG.T20.pericias).filter((k) => !treinadas.has(k) && k !== "oficio").slice(0, faltando);
+	wiz.estado.periciasInt = [...wiz.estado.periciasInt, ...livres];
+	conferir(wiz.pendencia(passoPericias) === null, `Aspirante a herói (Inteligência): escolhida a perícia, sem pendência (${wiz.pendencia(passoPericias)})`);
+	conferir(wiz.periciasTreinadas().has(livres[0]), "Aspirante a herói (Inteligência): a perícia escolhida fica treinada");
+	// voltar para Força: a perícia a mais sai
+	wiz.estado = intAntes;
+	console.log("  ✓ Aspirante a herói com Inteligência: uma perícia a mais por Inteligência");
 
 	// trocar de classe não apaga o atributo; desmarcar o benefício apaga
 	const base = structuredClone(wiz.estado);
@@ -1085,12 +1119,12 @@ if (sup) {
 	conferir(devotos === "Kallyadranoch, Megalokk", `devotos (deuses maiores): ${devotos}`);
 }
 
-/* ---------- Naidora: raça nova do construtor (Promessas Sopradas na Brisa) ---------- */
+/* ---------- Naidora: raça nova do construtor (Duelo de Dragões) ---------- */
 {
 	console.log("\nNaidora:");
 	const dados = await dadosCom({});
 	const raca = dados.racas.find((r) => r.name === "Naidora");
-	conferir(raca?.substituto && !raca.varianteDe && raca.fonteLivro === "Promessas Sopradas na Brisa", "a raça Naidora está na lista, como raça nova do construtor");
+	conferir(raca?.substituto && !raca.varianteDe && raca.fonteLivro === "Duelo de Dragões", "a raça Naidora está na lista, como raça nova do construtor");
 	const at = raca?.system.atributos ?? {};
 	conferir(at.des === 2 && at.car === 1 && at.con === -1 && at.for === 0 && at.int === 0 && at.sab === 0, "atributos: Des +2, Car +1, Con –1");
 	const w = new ConstrutorFicha(ator("Naidora"));
@@ -1315,6 +1349,265 @@ if (sup) {
 	conferir(bori.effects.some((e) => e.system.changes.some((c) => c.key === "system.attributes.pm.bonus.total" && c.value === 3)) && bori.effects.some((e) => e.system.onuse && e.system.changes.some((c) => c.key === "cd")), "Bori Enredado: +3 PM, +2 Misticismo e +1 na CD das magias");
 	conferir(poder(dados, "Ajudante Nato")?.system?.subtipo === "Qareen", "o Ajudante Nato do qareen (Heróis de Arton) continua valendo pelo nome");
 	console.log("  ✓ conferido (classe nova, Afinidade com o elemento, Criar Elementos, origens de Ubani)");
+}
+
+/* ---------- Amigo dos Animais e Taverneiro: o item da origem é escolhido ---------- */
+{
+	console.log("\nItens de origem com escolha:");
+	const c = CENARIOS[0];
+	const dados = await dadosCom(c.config);
+	const novo = async (nome, origemNome) => {
+		const wiz = new ConstrutorFicha(ator(nome));
+		await wiz._prepareContext();
+		wiz.estado = mergeObject(wiz.estado, c.estado(dados));
+		wiz.estado.periciasClasse = periciasDaClasse(wiz, 2);
+		wiz.estado.origens.principal = { nome: origemNome, beneficios: [], grupos: {}, escolhasPoder: {}, escolhasMagia: {}, itens: {} };
+		return wiz;
+	};
+	const naFicha = async (wiz) => {
+		const criados = [];
+		const a = {
+			...ator(wiz.actor.name), system: { detalhes: {}, attributes: {} },
+			update: async () => {}, setFlag: async () => {}, unsetFlag: async () => {},
+			createEmbeddedDocuments: async (tipo, lista) => { criados.push(...lista); return lista.map((d) => ({ ...d, update: async () => {} })); }
+		};
+		await aplicarNaFicha(a, wiz.plano(), dados);
+		return criados;
+	};
+
+	// Amigo dos Animais: Montaria (Cão de Caça, Cavalo ou Trobo), do compêndio de parceiros, como poder de origem
+	{
+		const wiz = await novo("Amigo", "Amigo dos Animais");
+		wiz.estado.origens.principal.beneficios = ["pericia:ades", "pericia:cava"];
+		const passo = wiz.passos().find((p) => p.id === "origem");
+		conferir(/Montaria/.test(wiz.pendencia(passo) ?? ""), `Amigo dos Animais: sem montaria, a origem fica pendente (${wiz.pendencia(passo)})`);
+		const item = (await wiz.ctxOrigem("principal")).info.itens[0];
+		const opcoes = wiz.opcoesSlideout(item.lista).map((o) => o.valor);
+		conferir(JSON.stringify(opcoes) === JSON.stringify(["Montaria: Cão de Caça", "Montaria: Cavalo", "Montaria: Trobo"]), `Amigo dos Animais: as três montarias para escolher (${opcoes.join(", ")})`);
+		wiz.slideout = { campo: item.campo, lista: item.lista, titulo: "x", foco: "", filtro: "" };
+		ConstrutorFicha.DEFAULT_OPTIONS.actions.confirmarSlideout.call(wiz, null, { dataset: { valor: "Montaria: Cavalo" } });
+		conferir(wiz.pendencia(passo) === null, `Amigo dos Animais: com a montaria, sem pendência (${wiz.pendencia(passo)})`);
+		const poderes = wiz.plano().gruposPoderes.flatMap((g) => g.poderes.map((p) => `${g.prefixo} - ${p.name}`));
+		conferir(poderes.includes("O - Montaria: Cavalo"), `Amigo dos Animais: a montaria entra como poder de origem (${poderes.join(", ")})`);
+		conferir(!wiz.plano().itens.some((i) => /montaria|cavalo/i.test(i.nome)), "Amigo dos Animais: a montaria não vira item de inventário");
+		const criados = await naFicha(wiz);
+		conferir(criados.some((i) => i.name === "O - Montaria: Cavalo" && i.type === "poder"), "Amigo dos Animais: o poder de parceiro vai para a ficha");
+		console.log("  ✓ Amigo dos Animais: escolhe Cão de Caça, Cavalo ou Trobo; a montaria entra como poder de origem");
+	}
+	// Taverneiro: rolo de macarrão ou martelo de carne
+	{
+		const wiz = await novo("Taverneiro", "Taverneiro");
+		wiz.estado.origens.principal.beneficios = ["pericia:dipl", "pericia:joga"];
+		const passo = wiz.passos().find((p) => p.id === "origem");
+		conferir(/itens da origem/.test(wiz.pendencia(passo) ?? ""), `Taverneiro: sem o item, a origem fica pendente (${wiz.pendencia(passo)})`);
+		const item = (await wiz.ctxOrigem("principal")).info.itens[0];
+		conferir(JSON.stringify(wiz.opcoesSlideout(item.lista).map((o) => o.valor)) === JSON.stringify(["Rolo de macarrão", "Martelo de carne"]), "Taverneiro: rolo de macarrão ou martelo de carne");
+		wiz.slideout = { campo: item.campo, lista: item.lista, titulo: "x", foco: "", filtro: "" };
+		ConstrutorFicha.DEFAULT_OPTIONS.actions.confirmarSlideout.call(wiz, null, { dataset: { valor: "Martelo de carne" } });
+		conferir(wiz.pendencia(passo) === null && wiz.plano().itens.some((i) => i.nome === "Martelo de carne"), "Taverneiro: o martelo de carne vai para os itens");
+		const criados = await naFicha(wiz);
+		conferir(criados.some((i) => i.name === "Martelo de carne" && i.type === "arma") && !criados.some((i) => i.name === "Rolo de macarrão"), "Taverneiro: só o item escolhido vai para a ficha");
+		console.log("  ✓ Taverneiro: escolhe entre rolo de macarrão e martelo de carne");
+	}
+}
+
+/* ---------- Duplo Feérico (Atlas de Arton, Pondsmânia): habilidade de 1º nível de outra classe ---------- */
+if (sup) {
+	console.log("\nDuplo Feérico:");
+	const c = CENARIOS.find((x) => x.nome.includes("Futura Lenda"));
+	const dados = await dadosCom(c.config);
+	const wiz = new ConstrutorFicha(ator("Duplo"));
+	await wiz._prepareContext();
+	wiz.estado = mergeObject(wiz.estado, c.estado(dados));
+	wiz.estado.periciasClasse = periciasDaClasse(wiz, 2);
+	const regiao = dados.origensRegionais.find((o) => o.poderes.includes("Duplo Feérico"));
+	conferir(!!regiao, "Duplo Feérico: benefício de uma origem regional (Pondsmânia)");
+	wiz.estado.origens.regional = { nome: regiao.nome, beneficios: ["poder:Duplo Feérico"], grupos: {}, escolhasPoder: {}, escolhasMagia: {}, itens: {} };
+	const regional = wiz.passos().find((p) => p.id === "origem" && p.sub === "regional");
+	const campo = "origens.regional.escolhasPoder.Duplo Feérico";
+	const doPlano = () => wiz.plano().gruposPoderes.flatMap((g) => g.poderes.map((p) => `${g.prefixo} - ${p.name}`));
+
+	const card = (await wiz.ctxOrigem("regional")).info.beneficios.find((b) => b.id === "poder:Duplo Feérico");
+	conferir(card?.grupo?.lista === "habilidadeOutraClasse" && card.grupo.campo === campo, `Duplo Feérico: o benefício abre a lista de habilidades de outras classes (${JSON.stringify(card?.grupo)})`);
+	conferir(/Duplo Feérico: escolha a habilidade de classe/.test(wiz.pendencia(regional) ?? ""), `Duplo Feérico: sem escolha, fica pendente (${wiz.pendencia(regional)})`);
+	const opcoes = wiz.opcoesSlideout("habilidadeOutraClasse");
+	const classes = new Set(opcoes.map((o) => o.grupo));
+	conferir(!classes.has("Guerreiro") && !opcoes.some((o) => o.valor === "Ataque Especial"), "Duplo Feérico: a própria classe (Guerreiro) fica de fora");
+	conferir(["Arcanista", "Bárbaro", "Bardo", "Bucaneiro", "Caçador", "Cavaleiro", "Clérigo", "Druida", "Inventor", "Ladino", "Lutador", "Nobre", "Paladino"].every((k) => classes.has(k)),
+		`Duplo Feérico: as outras 13 classes do livro básico (${[...classes].join(", ")})`);
+	conferir(["Fúria", "Ataque Furtivo", "Magias (Clérigo)"].every((n) => opcoes.some((o) => o.valor === n)), "Duplo Feérico: Fúria, Ataque Furtivo e Magias (Clérigo) estão na lista");
+	console.log(`  ✓ Duplo Feérico: ${opcoes.length} habilidades de ${classes.size} classes, sem as do Guerreiro`);
+
+	// uma habilidade comum: entra como poder de origem, com a anotação
+	wiz.slideout = { campo, lista: "habilidadeOutraClasse", titulo: "x", foco: "", filtro: "" };
+	ConstrutorFicha.DEFAULT_OPTIONS.actions.confirmarSlideout.call(wiz, null, { dataset: { valor: "Fúria" } });
+	conferir(wiz.pendencia(regional) === null && doPlano().includes("O - Fúria"), `Duplo Feérico: Fúria entra como poder de origem (${doPlano().join(", ")})`);
+	const furia = poder(dados, "Fúria");
+	conferir(/habilidade de Bárbaro/.test(wiz.plano().ajustesRaciais[furia.uuid]?.anotacao ?? ""), "Duplo Feérico: a habilidade fica anotada como de outra classe");
+
+	// Magias: pede a magia; +1 PM e sem o atributo-chave nos PM
+	wiz.slideout = { campo, lista: "habilidadeOutraClasse", titulo: "x", foco: "", filtro: "" };
+	ConstrutorFicha.DEFAULT_OPTIONS.actions.confirmarSlideout.call(wiz, null, { dataset: { valor: "Magias (Clérigo)" } });
+	conferir(/escolha a magia de Magias \(Clérigo\)/.test(wiz.pendencia(regional) ?? ""), `Duplo Feérico: com Magias, pede a magia (${wiz.pendencia(regional)})`);
+	const card2 = (await wiz.ctxOrigem("regional")).info.beneficios.find((b) => b.id === "poder:Duplo Feérico");
+	conferir(card2?.grupo2?.lista === "magiaHabilidade:Magias (Clérigo)", `Duplo Feérico: o cartão ganha a escolha da magia (${JSON.stringify(card2?.grupo2)})`);
+	const magias = wiz.opcoesSlideout(card2.grupo2.lista);
+	const docs = magias.map((o) => dados.magias.find((m) => m.uuid === o.valor));
+	conferir(magias.length > 0 && docs.every((m) => Number(m.system.circulo) === 1 && ["div", "uni"].includes(m.system.tipo)), "Duplo Feérico: magias divinas ou universais de 1º círculo");
+	wiz.slideout = { campo: card2.grupo2.campo, lista: card2.grupo2.lista, titulo: "x", foco: "", filtro: "" };
+	ConstrutorFicha.DEFAULT_OPTIONS.actions.confirmarSlideout.call(wiz, null, { dataset: { valor: magias[0].valor } });
+	conferir(wiz.pendencia(regional) === null, `Duplo Feérico: com a magia, sem pendência (${wiz.pendencia(regional)})`);
+	const plano = wiz.plano();
+	conferir(plano.magiasPoderesClasse.some((x) => x.doc.uuid === magias[0].valor && x.prefixo === "O" && x.atributo === "sab"), "Duplo Feérico: a magia entra com o prefixo da origem e Sabedoria");
+	const criados = [];
+	await aplicarNaFicha({
+		...ator("DuploFicha"), system: { detalhes: {}, attributes: {} }, update: async () => {}, setFlag: async () => {}, unsetFlag: async () => {},
+		createEmbeddedDocuments: async (tipo, lista) => { criados.push(...lista); return lista.map((d) => ({ ...d, update: async () => {} })); }
+	}, plano, dados);
+	const hab = criados.find((i) => i.name === "O - Magias (Clérigo)");
+	const chaves = (hab?.effects ?? []).flatMap((e) => (e.system?.changes ?? []).map((x) => `${x.key}=${x.value}`));
+	conferir(hab && !chaves.some((k) => k.startsWith("system.attributes.pm.atributos")) && chaves.includes("system.attributes.pm.bonus.total=1"), `Duplo Feérico: Magias sem o atributo-chave nos PM e com +1 PM (${chaves.join(", ")})`);
+	conferir(criados.some((i) => i.type === "magia" && i.name === `O - ${magias[0].nome}`), "Duplo Feérico: a magia vai para a ficha com o prefixo O");
+	console.log("  ✓ Duplo Feérico: habilidade de outra classe como poder de origem; Magias pede a magia, dá +1 PM e não soma o atributo-chave");
+
+	// trocar a habilidade descarta a magia; trocar de classe descarta a habilidade
+	wiz.slideout = { campo, lista: "habilidadeOutraClasse", titulo: "x", foco: "", filtro: "" };
+	ConstrutorFicha.DEFAULT_OPTIONS.actions.confirmarSlideout.call(wiz, null, { dataset: { valor: "Fúria" } });
+	conferir(!wiz.estado.origens.regional.escolhasMagia?.["Duplo Feérico"], "Duplo Feérico: trocar a habilidade descarta a magia");
+	wiz.definirCampo("classe", porNome(dados.classes, "Bárbaro", "classe").uuid);
+	conferir(!wiz.estado.origens.regional.escolhasPoder["Duplo Feérico"] && !wiz.opcoesSlideout("habilidadeOutraClasse").some((o) => o.valor === "Fúria"), "Duplo Feérico: trocar de classe limpa a escolha, e a lista passa a excluir a nova classe");
+	console.log("  ✓ Duplo Feérico: trocar a habilidade ou a classe limpa as escolhas");
+}
+
+/* ---------- Idades Variadas: Adolescente (Origem em Construção) ---------- */
+{
+	console.log("\nAdolescente (Origem em Construção):");
+	const c = CENARIOS[0];
+	const montar = async (config) => {
+		const dados = await dadosCom({ idadesVariadas: true, ...config });
+		const wiz = new ConstrutorFicha(ator("Adolescente"));
+		await wiz._prepareContext();
+		wiz.estado = mergeObject(wiz.estado, c.estado(dados));
+		wiz.estado.periciasClasse = periciasDaClasse(wiz, 2);
+		wiz.definirCampo("idade.faixa", "adolescente");
+		return { dados, wiz, passo: wiz.passos().find((p) => p.id === "idade") };
+	};
+	// origem com dois benefícios: escolhe um para excluir
+	{
+		const { wiz, passo } = await montar({});
+		const origem = wiz.passos().find((p) => p.id === "origem");
+		conferir(wiz.beneficiosPorOrigem("principal") === 2 && wiz.pendencia(origem) === null, `Adolescente: a origem continua com os 2 benefícios (${wiz.pendencia(origem)})`);
+		conferir(/escolha o benefício da origem profissional/.test(wiz.pendencia(passo) ?? ""), `Adolescente: a idade pede o benefício a excluir (${wiz.pendencia(passo)})`);
+		const ctx = (await wiz.ctxIdade()).info.construcao;
+		conferir(ctx && !ctx.perdePericia && JSON.stringify(ctx.beneficios.map((b) => b.id)) === JSON.stringify(["pericia:cura", "pericia:reli"]), `Adolescente: lista os benefícios do Acólito (${JSON.stringify(ctx)})`);
+		conferir(wiz.periciasTreinadas().has("reli"), "Adolescente: antes de excluir, Religião treinada");
+		ConstrutorFicha.DEFAULT_OPTIONS.actions.definir.call(wiz, null, { dataset: { campo: "idade.excluirBeneficio", valor: "pericia:reli" } });
+		conferir(wiz.pendencia(passo) === null && !wiz.plano().pericias.includes("reli") && wiz.plano().pericias.includes("cura"), "Adolescente: o benefício excluído sai da ficha e o outro fica");
+		// trocar de origem invalida o excluído
+		wiz.definirCampo("origens.principal.nome", "Artista");
+		conferir(!wiz.estado.idade.excluirBeneficio, "Adolescente: trocar de origem descarta o benefício excluído");
+		console.log("  ✓ Adolescente: escolhe o benefício da origem profissional que sai da ficha");
+	}
+	// origem de um benefício só (origem dupla configurada com 1): perde uma perícia de classe
+	{
+		const { wiz, passo } = await montar({ origemDupla: true, beneficiosOrigemDupla: 1 });
+		wiz.estado.origens.principal.beneficios = ["pericia:cura"];
+		conferir(wiz.perdePericiaPorIdade && /perícia de classe que perde o treinamento/.test(wiz.pendencia(passo) ?? ""), `Adolescente: origem de um benefício só pede a perícia de classe (${wiz.pendencia(passo)})`);
+		const ctx = (await wiz.ctxIdade()).info.construcao;
+		const lista = ctx.pericia.lista.slice(9).split("|");
+		conferir(ctx.perdePericia && lista.includes("luta") && wiz.estado.periciasClasse.every((k) => lista.includes(k)), `Adolescente: as perícias de classe para perder (${lista.join(", ")})`);
+		conferir(!lista.includes("atle") && !lista.includes("inti"), "Adolescente: perícias treinadas pela raça (Versátil) não entram na lista");
+		ConstrutorFicha.DEFAULT_OPTIONS.actions.definir.call(wiz, null, { dataset: { campo: "idade.perderPericia", valor: "luta" } });
+		conferir(wiz.pendencia(passo) === null && !wiz.plano().pericias.includes("luta"), "Adolescente: a perícia escolhida perde o treinamento");
+		wiz.definirCampo("idade.faixa", "jovem");
+		conferir(!wiz.estado.idade.perderPericia && wiz.plano().pericias.includes("luta"), "Adolescente: trocar de faixa devolve a perícia");
+		console.log("  ✓ Adolescente: origem de um benefício só perde o treinamento numa perícia de classe");
+	}
+}
+
+/* ---------- Idades Variadas: Velho e Ancião ---------- */
+{
+	console.log("\nVelho e Ancião:");
+	const c = CENARIOS[0];
+	const dados = await dadosCom({ idadesVariadas: true });
+	const wiz = new ConstrutorFicha(ator("Velho"));
+	await wiz._prepareContext();
+	wiz.estado = mergeObject(wiz.estado, c.estado(dados));
+	wiz.estado.periciasClasse = periciasDaClasse(wiz, 2);
+	const jovem = Object.fromEntries(["for", "des", "con", "int"].map((k) => [k, wiz.plano().atributos[k].base]));
+	for (const [faixa, n, extras] of [["velho", 1, 2], ["anciao", 2, 3]]) {
+		wiz.definirCampo("idade.faixa", faixa);
+		const at = wiz.plano().atributos;
+		conferir(["for", "des", "con"].every((k) => at[k].base === jovem[k] - n) && at.int.base === jovem.int, `${faixa}: –${n} em For, Des e Con (${JSON.stringify(at)})`);
+		conferir(wiz.plano().niveisExtras === extras && wiz.semAumentoFisicoPorIdade, `${faixa}: ${extras} níveis extras e sem Aumento de Atributo físico`);
+	}
+	// a subida de nível não oferece Aumento de Atributo físico para quem tem Ai Minhas Costas / O Inverno da Vida
+	const { lerFicha } = await import("../scripts/ficha-atual.js");
+	conferir(lerFicha({ items: [{ type: "poder", name: "I - Ai Minhas Costas", system: {} }] }).semAumentoFisico, "Velho: a ficha com Ai Minhas Costas não pode Aumento de Atributo físico");
+	conferir(lerFicha({ items: [{ type: "poder", name: "I - O Inverno da Vida", system: {} }] }).semAumentoFisico, "Ancião: a ficha com O Inverno da Vida não pode Aumento de Atributo físico");
+	conferir(!lerFicha({ items: [{ type: "poder", name: "I - Veterano Calejado", system: {} }] }).semAumentoFisico, "Maduro: pode Aumento de Atributo físico");
+	console.log("  ✓ Velho e Ancião: atributos físicos reduzidos, níveis extras e sem Aumento de Atributo físico na ficha");
+	// e o plano marca a criação até o nível da idade
+	const update = {};
+	await aplicarNaFicha({
+		...ator("VelhoFicha"), system: { detalhes: {}, attributes: {} }, update: async (u) => Object.assign(update, u), setFlag: async () => {}, unsetFlag: async () => {},
+		createEmbeddedDocuments: async (tipo, lista) => lista.map((d) => ({ ...d, update: async () => {} }))
+	}, wiz.plano(), dados);
+	conferir(update["flags.t20-construtor-ficha.criacaoAteNivel"] === 4, `Ancião: a criação só termina no 4º nível (${update["flags.t20-construtor-ficha.criacaoAteNivel"]})`);
+	console.log("  ✓ Ancião: a ficha guarda que a criação termina no 4º nível");
+}
+
+/* ---------- Velho na Futura Lenda e no Aspirante a Herói: sem Aumento de Atributo físico ---------- */
+if (sup) {
+	const c = CENARIOS.find((x) => x.nome.includes("Futura Lenda"));
+	const dados = await dadosCom({ ...c.config, idadesVariadas: true });
+	const wiz = new ConstrutorFicha(ator("Velho Lenda"));
+	await wiz._prepareContext();
+	wiz.estado = mergeObject(wiz.estado, c.estado(dados));
+	wiz.estado.periciasClasse = periciasDaClasse(wiz, 2);
+	wiz.definirCampo("idade.faixa", "velho");
+	wiz.slideout = { campo: "origens.regional.escolhasPoder.Futura Lenda", lista: "poderClasse", titulo: "x", foco: "", filtro: "" };
+	const aumentos = wiz.opcoesSlideout("poderClasse").map((o) => o.valor).filter((n) => /^Aumento de Atributo \(/.test(n));
+	conferir(JSON.stringify(aumentos) === JSON.stringify(["Aumento de Atributo (Carisma)", "Aumento de Atributo (Inteligência)", "Aumento de Atributo (Sabedoria)"]), `Velho: a Futura Lenda só oferece Aumentos mentais (${aumentos.join(", ")})`);
+	wiz.estado.origens.regional.escolhasPoder["Futura Lenda"] = "Aumento de Atributo (Força)";
+	const regional = wiz.passos().find((p) => p.id === "origem" && p.sub === "regional");
+	conferir(/atributo físico/.test(wiz.pendencia(regional) ?? ""), `Velho: Aumento de Atributo físico escolhido antes fica pendente (${wiz.pendencia(regional)})`);
+	console.log("  ✓ Velho: a Futura Lenda não oferece Aumento de Atributo físico");
+}
+
+/* ---------- Revisão: o passo que impede a criação fica marcado na barra lateral ---------- */
+{
+	console.log("\nRevisão:");
+	const c = CENARIOS[0];
+	const dados = await dadosCom(c.config);
+	const wiz = new ConstrutorFicha(ator("Revisao"));
+	await wiz._prepareContext();
+	wiz.estado = mergeObject(wiz.estado, c.estado(dados));
+	wiz.estado.periciasClasse = periciasDaClasse(wiz, 2);
+	const passos = wiz.passos();
+	wiz.estado.alcancado = passos.length - 1;
+	wiz.indice = passos.findIndex((p) => p.id === "revisao");
+	let ctx = await wiz._prepareContext();
+	conferir(!ctx.passos.some((p) => p.problema), `Revisão: personagem completo, nenhum passo marcado (${ctx.passos.filter((p) => p.problema).map((p) => p.titulo).join(", ")})`);
+	// tira um benefício da origem e a arma: os dois passos ficam marcados, com o motivo
+	wiz.estado.origens.principal.beneficios = ["pericia:cura"];
+	wiz.estado.equip.arma = "";
+	ctx = await wiz._prepareContext();
+	const marcados = ctx.passos.filter((p) => p.problema);
+	conferir(JSON.stringify(marcados.map((p) => p.id)) === JSON.stringify(["origem", "equipamento"]) && marcados.every((p) => !p.feito), `Revisão: Origem e Equipamento marcados (${marcados.map((p) => `${p.id}: ${p.problema}`).join("; ")})`);
+	conferir(/benefício/.test(marcados[0].problema), "Revisão: o passo marcado traz o motivo");
+	// fora da Revisão, nada é marcado
+	wiz.indice = 0;
+	ctx = await wiz._prepareContext();
+	conferir(!ctx.passos.some((p) => p.problema), "Revisão: só a Revisão marca os passos com problema");
+	// sem nome: a própria Revisão fica marcada
+	wiz.estado.origens.principal.beneficios = ["pericia:cura", "pericia:reli"];
+	wiz.estado.equip.arma = arma(dados, "simples");
+	wiz.estado.nome = " ";
+	wiz.indice = passos.findIndex((p) => p.id === "revisao");
+	ctx = await wiz._prepareContext();
+	conferir(ctx.passos.filter((p) => p.problema).map((p) => p.id).join() === "revisao", "Revisão: sem nome, a própria Revisão fica marcada");
+	console.log("  ✓ Revisão: os passos que impedem a criação ficam marcados na barra lateral, com o motivo");
 }
 
 if (ATUALIZAR) {

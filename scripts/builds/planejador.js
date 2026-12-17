@@ -375,6 +375,11 @@ export class EditorBuild extends SubirNivel {
 		actions: { aplicar: EditorBuild.#salvar }
 	};
 
+	/** O editor trabalha sobre a ficha virtual: nunca está na criação do personagem (fecha a qualquer hora). */
+	get nivelCriacao() {
+		return 0;
+	}
+
 	get title() {
 		const acao = { nova: "Nova build", editar: "Editar build", variacao: "Variação de build" }[this.modo] ?? "Build";
 		return `${acao} do ${this.nivelBuild}º nível — ${this.planejador.actor.name}`;

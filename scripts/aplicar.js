@@ -96,6 +96,18 @@ export function ajustarPoderRacial(data, ajuste) {
 		// Tamanho Menor (Idades Variadas): sobrepõe o tamanho da raça (prioridade maior que a dos poderes raciais)
 		data.effects.push(novoEfeito(data, [{ ...mudanca("system.tracos.tamanho", ajuste.tamanho, "override"), priority: 100 }]));
 	}
+	// Duplo Feérico com a habilidade Magias de outra classe: não soma o atributo-chave nos PM, e sim +1 PM
+	if (ajuste.semAtributoPm) {
+		for (const ef of data.effects) {
+			const changes = ef.system?.changes ?? ef.changes;
+			if (!Array.isArray(changes)) continue;
+			const resto = changes.filter((c) => !String(c.key).startsWith("system.attributes.pm.atributos."));
+			if (ef.system?.changes) ef.system.changes = resto;
+			else ef.changes = resto;
+		}
+		data.effects = data.effects.filter((ef) => (ef.system?.changes ?? ef.changes ?? []).length || ef.system?.onuse);
+	}
+	if (ajuste.pmBonus) data.effects.push(novoEfeito(data, [mudanca("system.attributes.pm.bonus.total", ajuste.pmBonus)]));
 	// +1 em um atributo escolhido (Habilidade de Herói), como o efeito dos Aumentos de Atributo do sistema
 	if (ajuste.atributo) data.effects.push(novoEfeito(data, [mudanca(`system.atributos.${ajuste.atributo}.value`, 1)]));
 	if (ajuste.nomesMagias?.length) {
@@ -127,7 +139,11 @@ export async function aplicarNaFicha(actor, plano, dados) {
 	// escolas de magia escolhidas (Bardo, Druida), usadas na subida de nível
 	if (plano.escolasMagia?.length) update[`flags.${MODULE_ID}.escolasMagia`] = plano.escolasMagia;
 	// Idades Variadas: níveis extras da faixa etária (o assistente de subir de nível mostra quantos faltam)
-	if (plano.niveisExtras > 0) update[`flags.${MODULE_ID}.niveisExtras`] = plano.niveisExtras;
+	if (plano.niveisExtras > 0) {
+		update[`flags.${MODULE_ID}.niveisExtras`] = plano.niveisExtras;
+		// a criação só termina ao chegar a este nível (o assistente de subir de nível não fecha antes)
+		update[`flags.${MODULE_ID}.criacaoAteNivel`] = 1 + plano.niveisExtras;
+	}
 	// Idades Variadas: faixa etária (e níveis extras a subir) nas notas da ficha
 	if (plano.idade) {
 		const notas = String(actor.system?.detalhes?.info ?? "").trim();
@@ -162,6 +178,8 @@ export async function aplicarNaFicha(actor, plano, dados) {
 			data.sort = (grupo.sort ?? (g + 1) * 100000) + i * 100;
 			const ajuste = plano.ajustesRaciais?.[p.uuid];
 			if (ajuste) ajustarPoderRacial(data, ajuste);
+			// Aumento de Atributo ganho na criação (Futura Lenda, Aspirante a Herói): conta no patamar do 1º nível
+			if (/^Aumento de Atributo \(/.test(p.name)) foundry.utils.setProperty(data, `flags.${MODULE_ID}.nivel`, 1);
 			if (grupo.raciais) daRaca.push(itens.length);
 			itens.push(data);
 		});

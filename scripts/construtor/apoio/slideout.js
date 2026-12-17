@@ -111,10 +111,26 @@ export class Tela {
 					.sort((a, b) => a.name.localeCompare(b.name, "pt-BR")).map(poderCard);
 			}
 			case "poderClasse": {
-				// Futura Lenda: um poder da classe escolhida
+				// Futura Lenda: um poder da classe escolhida, um Aumento de Atributo ou um poder geral
 				const atual = foundry.utils.getProperty(this.estado, this.slideout?.campo ?? "") ?? "";
-				return this.poderesDeClasseEscolhiveis(atual).map(poderCard);
+				const classe = this.classe?.name ?? "";
+				return this.poderesDeClasseEscolhiveis(atual).map((p) => {
+					const c = poderCard(p);
+					if (p.system.tipo !== "classe") return c;
+					// separados dos gerais: "Poderes de Guerreiro" e "Aumento de Atributo" (o subtipo dele é "Geral")
+					const grupo = /^Aumento de Atributo \(/.test(p.name) ? "Aumento de Atributo" : `Poderes de ${classe}`;
+					return { ...c, grupo, sub: grupo };
+				});
 			}
+			case "habilidadeOutraClasse":
+				// Duplo Feérico: habilidade de 1º nível de outra classe
+				return this.habilidadesDeOutrasClasses().map(({ poder: p, classe }) => ({ valor: p.name, nome: p.name, img: p.img, grupo: classe, sub: classe }));
+			case "magiaHabilidade":
+				// Duplo Feérico com Magias: a magia única (1º círculo, do tipo da classe dona da habilidade)
+				return this.magiasDaHabilidadeOrigem(arg).map((m) => ({
+					valor: m.uuid, nome: m.name, img: m.img,
+					sub: [rotuloEscola(m.system.escola), m.system.tipo === "uni" ? "Universal" : (m.system.tipo === "arc" ? "Arcana" : "Divina"), fonteDe(this.dados, m)].filter(Boolean).join(" · ")
+				}));
 			case "complicacoesIdade":
 				return (this.dados.idades?.complicacoes ?? []).map((n) => poder(this.dados, n)).filter(Boolean).map(poderCard);
 			case "poderGeral":
@@ -137,7 +153,7 @@ export class Tela {
 	/** Detalhes do item em foco no slideout. */
 	async infoSlideout(lista, valor) {
 		const tipo = lista.split(":")[0];
-		if (tipo === "magia" || tipo === "magiaRacial") {
+		if (tipo === "magia" || tipo === "magiaRacial" || tipo === "magiaHabilidade") {
 			const m = this.dados.magias.find((x) => x.uuid === valor);
 			if (!m) return null;
 			const i = await this.infoMagia(m);
@@ -161,7 +177,7 @@ export class Tela {
 				descricao: f.doc ? await this.html(f.doc.uuid, f.doc.system?.description?.value) : ""
 			};
 		}
-		if (["grupo", "poderGeral", "poderes", "poderGeralOrigem", "poderGeralComplicacao", "poderGeralIdade", "complicacoesIdade", "poderClasse"].includes(tipo)) {
+		if (["grupo", "poderGeral", "poderes", "poderGeralOrigem", "poderGeralComplicacao", "poderGeralIdade", "complicacoesIdade", "poderClasse", "habilidadeOutraClasse"].includes(tipo)) {
 			const p = poder(this.dados, valor);
 			if (!p) return null;
 			const i = await this.infoPoder(p);

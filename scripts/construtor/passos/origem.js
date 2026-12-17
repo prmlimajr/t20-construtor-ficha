@@ -12,7 +12,13 @@ import { AUMENTOS_DE_ATRIBUTO } from "../../nivel.js";
  */
 export const PODERES_COM_ESCOLHA = {
 	// Atlas de Arton (Nova Malpetrim): "Escolha um dos poderes de sua classe [...] Você recebe esse poder."
-	"futura lenda": { lista: "poderClasse", titulo: "Escolha um poder de sua classe", rotulo: "o poder de classe", daClasse: true },
+	// Vale o que a subida de nível ofereceria: um poder da classe, um Aumento de Atributo (sem a homebrew
+	// do Aumento por patamar) ou um poder geral.
+	"futura lenda": { lista: "poderClasse", titulo: "Escolha um poder de sua classe ou um poder geral", rotulo: "o poder (de classe ou geral)", daClasse: true },
+	// Atlas de Arton (Pondsmânia): "Escolha uma habilidade de classe de 1º nível de uma classe que não seja a sua.
+	// [...] se escolher a habilidade Magias, você aprende uma única magia e recebe +1 ponto de mana, mas não
+	// soma o atributo-chave da habilidade em seu total de PM." A magia fica em origens.<sub>.escolhasMagia[nome].
+	"duplo feerico": { lista: "habilidadeOutraClasse", titulo: "Escolha uma habilidade de 1º nível de outra classe", rotulo: "a habilidade de classe", daClasse: true, magiaDaHabilidade: true },
 	// Atlas de Arton (Deheon): "Você recebe +1 em um atributo à sua escolha." Entra na ficha como o
 	// Aumento de Atributo do atributo escolhido ("O - Aumento de Atributo (Força)"), que já traz o efeito de +1.
 	"aspirante a heroi": { lista: `poderes:${AUMENTOS_DE_ATRIBUTO.join("|")}`, titulo: "Escolha o atributo que recebe +1", rotulo: "o atributo" }
@@ -78,7 +84,9 @@ export const passo = {
 		}
 		const itens = def.itens ?? [];
 		for (let i = 0; i < itens.length; i++) {
-			if ((itens[i].escolha || itens[i].arma) && !o.itens[i]) return "Escolha os itens da origem.";
+			if ((itens[i].escolha || itens[i].arma || itens[i].parceiro) && !o.itens[i]) {
+				return itens[i].parceiro ? `Escolha: ${itens[i].rotulo ?? "parceiro"}.` : "Escolha os itens da origem.";
+			}
 		}
 		return null;
 	},
@@ -141,14 +149,30 @@ export class Tela {
 				const sel = est.beneficios.includes(id);
 				// Futura Lenda e afins: o benefício manda escolher outro poder
 				const esc = escolhaDoPoder(nome);
+				// Aspirante a Herói com +1 em Inteligência: a Inteligência treina mais uma perícia (passo Perícias)
+				const maisInt = sel && est.escolhasPoder?.[nome] === "Aumento de Atributo (Inteligência)";
+				// Duplo Feérico com a habilidade Magias: a magia única que ela ensina
+				const mag = sel && esc?.magiaDaHabilidade ? this.magiaDaHabilidadeOrigem(est.escolhasPoder?.[nome]) : null;
+				const magiaEscolhida = mag ? this.dados.magias.find((m) => m.uuid === est.escolhasMagia?.[nome]) : null;
 				beneficios.push({
 					id, tipo: p?.system.tipo === "origem" ? "Poder único" : "Poder", nome,
+					...(maisInt ? { detalhe: "Inteligência +1: escolha mais uma perícia por Inteligência no passo Perícias." } : {}),
+					...(mag ? { detalhe: `${mag.classe}: uma única magia e +1 PM (sem somar o atributo-chave nos PM).` } : {}),
 					selecionado: sel,
 					grupo: sel && esc ? {
 						campo: `${base}.escolhasPoder.${nome}`,
-						lista: esc.lista,
+						// Velho e Ancião: sem os Aumentos de Atributo físicos (Aspirante a Herói)
+						lista: this.semAumentoFisicoPorIdade && esc.lista.startsWith("poderes:")
+							? `poderes:${esc.lista.slice(8).split("|").filter((n) => !AUMENTOS_DE_ATRIBUTO.slice(0, 3).includes(n)).join("|")}`
+							: esc.lista,
 						titulo: esc.titulo,
 						escolhido: est.escolhasPoder?.[nome] ?? ""
+					} : null,
+					grupo2: mag ? {
+						campo: `${base}.escolhasMagia.${nome}`,
+						lista: `magiaHabilidade:${est.escolhasPoder[nome]}`,
+						titulo: `Escolha a magia de ${est.escolhasPoder[nome]}`,
+						escolhido: magiaEscolhida?.name ?? ""
 					} : null,
 					info: await this.infoPoder(p)
 				});
@@ -265,6 +289,17 @@ export class Tela {
 
 	ctxItemOrigem(it, i, est, base) {
 		if (typeof it === "string") return { texto: it };
+		// parceiro (Amigo dos Animais: a montaria): poder do compêndio de parceiros, entra como poder de origem
+		if (it.parceiro) {
+			const rotulo = it.rotulo ?? "Parceiro";
+			return {
+				campo: `${base}.itens.${i}`,
+				rotulo,
+				lista: `poderes:${it.parceiro.join("|")}`,
+				titulo: `Escolha: ${rotulo}`,
+				escolhido: est.itens[i] ?? ""
+			};
+		}
 		if (it.nome) return { texto: it.qtd ? `${it.nome} (×${it.qtd})` : it.nome };
 		if (it.texto) return { texto: it.texto };
 		if (it.escolha || it.arma) {

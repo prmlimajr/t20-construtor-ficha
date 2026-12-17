@@ -13,7 +13,7 @@ import { poder, equipamento, magiaPorNome, fonteDe, poderSelecionavel } from "..
 import { poderRacialPermitido } from "../poderes-raciais.js";
 import { lerFicha } from "../ficha-atual.js";
 import { avaliarPreRequisito } from "../pre-requisitos.js";
-import { variantesDe } from "../nivel.js";
+import { variantesDe, AUMENTOS_DE_ATRIBUTO } from "../nivel.js";
 import { poderDistincaoPermitido } from "../distincoes.js";
 import { atributosDinamicosRaca } from "../suplementos.js";
 import { circuloMagia, rotuloPericia, ordenarPericias } from "./comum.js";
@@ -68,8 +68,6 @@ export class ModeloConstrutor {
 		const r = c ? this.dados.regrasClasses[c.name] ?? null : null;
 		// classe sem perícias cadastradas: as treinadas da classe são as que o jogador indicou
 		let out = r?.periciasManuais ? { ...r, fixas: [...(this.estado.periciasFixasManuais ?? [])] } : r;
-		// Idades Variadas: adolescente com origem de benefício único treina uma perícia de classe a menos
-		if (out && this.menosPericiaPorIdade) out = { ...out, numero: Math.max(0, out.numero - 1) };
 		// escolha de uma habilidade que acrescenta uma perícia à lista da classe (elemento da Afinidade do místico)
 		const extras = [];
 		for (const n of out?.habilidades ?? []) {
@@ -118,10 +116,9 @@ export class ModeloConstrutor {
 	 */
 	beneficiosPorOrigem(sub = "principal") {
 		if (sub === "regional") return 1;
-		const n = this.origemDupla ? game.settings.get(MODULE_ID, "beneficiosOrigemDupla") : 2;
-		// Idades Variadas: Origem em Construção (adolescente) limita a um benefício
-		const lim = this.faixaIdade?.beneficiosOrigem;
-		return Number.isFinite(lim) ? Math.min(n, lim) : n;
+		// Idades Variadas: a Origem em Construção (adolescente) não limita aqui; o benefício a perder é
+		// escolhido no passo Idade (beneficioExcluido)
+		return this.origemDupla ? game.settings.get(MODULE_ID, "beneficiosOrigemDupla") : 2;
 	}
 
 	/** Total de pontos da compra de pontos (editável pelo jogador; padrão 10). */
@@ -212,10 +209,84 @@ export class ModeloConstrutor {
 		return x.fim === null ? `${x.inicio}+ anos` : `${x.inicio} a ${x.fim} anos`;
 	}
 
-	/** Adolescente com origem de um só benefício (mundana): uma perícia de classe a menos. */
-	get menosPericiaPorIdade() {
-		if (this.faixaIdade?.beneficiosOrigem !== 1) return false;
-		return this.origensAtivas().some((o) => o.chave === "principal" && o.def.especial === "mundana");
+	/** Idades Variadas: Origem em Construção (adolescente). Perde um benefício da origem profissional. */
+	get origemEmConstrucao() {
+		return !!this.faixaIdade?.origemEmConstrucao && !this.semOrigem;
+	}
+
+	/** Idades Variadas: Velho e Ancião não escolhem Aumento de Atributo para atributos físicos. */
+	get semAumentoFisicoPorIdade() {
+		return !!this.faixaIdade?.semAumentoFisico;
+	}
+
+	/** Origem profissional (principal) ativa: {chave, def, estado} ou null. */
+	get origemPrincipal() {
+		return this.origensAtivas().find((o) => o.chave === "principal") ?? null;
+	}
+
+	/**
+	 * Origem em Construção com uma origem profissional de um só benefício (mundana, amnésico ou origem dupla
+	 * configurada com 1 benefício): em vez de perder o benefício, perde o treinamento numa perícia de classe.
+	 */
+	get perdePericiaPorIdade() {
+		if (!this.origemEmConstrucao) return false;
+		const o = this.origemPrincipal;
+		if (!o) return false;
+		return ["mundana", "amnesico"].includes(o.def.especial) || this.beneficiosPorOrigem("principal") <= 1;
+	}
+
+	/** Texto de um benefício escolhido na origem ("pericia:dipl" → "Diplomacia (perícia)"). */
+	rotuloBeneficio(id, est) {
+		const [tipo, ...resto] = String(id).split(":");
+		const v = resto.join(":");
+		if (tipo === "pericia") return `${rotuloPericia(v)} (perícia)`;
+		if (tipo === "grupo") return est?.grupos?.[v] ? `${est.grupos[v]} (poder de ${v})` : `Um poder de ${v}`;
+		if (tipo === "poder2") return `${v} (2ª vez)`;
+		const escolhido = est?.escolhasPoder?.[v];
+		return escolhido ? `${v} (${escolhido})` : `${v} (poder)`;
+	}
+
+	/** Benefícios da origem profissional que o adolescente pode excluir: [{id, nome}] (vazio: perde perícia). */
+	beneficiosExcluiveis() {
+		if (!this.origemEmConstrucao || this.perdePericiaPorIdade) return [];
+		const o = this.origemPrincipal;
+		return (o?.estado.beneficios ?? []).map((id) => ({ id, nome: this.rotuloBeneficio(id, o.estado) }));
+	}
+
+	/**
+	 * Benefício da origem profissional excluído pela Origem em Construção (id, ou null). Excluir um poder escolhido
+	 * duas vezes (Herança) tira só a 2ª vez.
+	 */
+	get beneficioExcluido() {
+		if (!this.origemEmConstrucao || this.perdePericiaPorIdade) return null;
+		const id = this.estado.idade?.excluirBeneficio;
+		const lista = this.origemPrincipal?.estado.beneficios ?? [];
+		if (!id || !lista.includes(id)) return null;
+		if (id.startsWith("poder:") && lista.includes(`poder2:${id.slice(6)}`)) return `poder2:${id.slice(6)}`;
+		return id;
+	}
+
+	/** Benefícios que valem de uma origem ativa (a profissional sem o excluído pela Origem em Construção). */
+	beneficiosValidos(o) {
+		const fora = o.chave === "principal" ? this.beneficioExcluido : null;
+		return fora ? o.estado.beneficios.filter((b) => b !== fora) : o.estado.beneficios;
+	}
+
+	/** Perícias de classe que o adolescente pode perder (treinadas pela classe e por nada mais). */
+	periciasClassePerdiveis() {
+		const r = this.regrasClasse;
+		if (!r) return [];
+		const e = this.estado;
+		const outras = new Set([...this.periciasRaciais(), ...this.periciasDePoderesClasse()]);
+		const daClasse = [...r.fixas, ...e.periciasOu.filter(Boolean), ...e.periciasClasse].filter((k) => k !== "oficio" && !outras.has(k));
+		return ordenarPericias([...new Set(daClasse)]);
+	}
+
+	/** Perícia de classe cujo treinamento o adolescente perdeu (chave, ou null). */
+	get periciaPerdida() {
+		if (!this.perdePericiaPorIdade) return null;
+		const k = this.estado.idade?.perderPericia;
+		return k && this.periciasClassePerdiveis().includes(k) ? k : null;
 	}
 
 	/** Complicações disponíveis: as gerais e as da classe escolhida (ou da classe básica, se for variante). */
@@ -434,7 +505,7 @@ export class ModeloConstrutor {
 		for (const [sub, lista] of [["principal", d.origens], ["regional", d.origensRegionais]]) {
 			const o = e.origens[sub];
 			if (o.nome && !lista.some((x) => x.nome === o.nome)) {
-				Object.assign(o, { nome: "", beneficios: [], grupos: {}, escolhasPoder: {}, itens: {}, amnPericia: "", amnPoder: "" });
+				Object.assign(o, { nome: "", beneficios: [], grupos: {}, escolhasPoder: {}, escolhasMagia: {}, itens: {}, amnPericia: "", amnPoder: "" });
 			}
 			for (const [g, n] of Object.entries(o.grupos ?? {})) if (!poder(d, n)) delete o.grupos[g];
 			for (const [k, n] of Object.entries(o.escolhasPoder ?? {})) if (!poder(d, n)) delete o.escolhasPoder[k];
@@ -484,7 +555,15 @@ export class ModeloConstrutor {
 
 	/** Quantas perícias o Especialista escolhe: Inteligência, mínimo 1. */
 	get qtdEspecialista() {
-		return Math.max(1, this.atributoFinal("int"));
+		return Math.max(1, this.atributoExibido("int"));
+	}
+
+	/**
+	 * Quantas perícias a Inteligência treina: a Inteligência como fica na ficha, com o +1 de origem
+	 * (Aspirante a Herói com Aumento de Atributo (Inteligência) treina mais uma perícia).
+	 */
+	get qtdPericiasInt() {
+		return Math.max(0, this.atributoExibido("int"));
 	}
 
 	/** Pendência de uma lista de escolhas de poder (null = completas). */
@@ -606,7 +685,7 @@ export class ModeloConstrutor {
 		const nome = `Aumento de Atributo (${NOMES_ATRIBUTOS[k]})`;
 		let soma = 0;
 		for (const o of this.origensAtivas()) {
-			for (const b of o.estado.beneficios) {
+			for (const b of this.beneficiosValidos(o)) {
 				if (b.startsWith("poder:") && o.estado.escolhasPoder?.[b.slice(6)] === nome) soma++;
 			}
 		}
@@ -634,7 +713,7 @@ export class ModeloConstrutor {
 		e.periciasInt.forEach((k) => set.add(k));
 		if (ate === "origem") return set;
 		for (const o of this.origensAtivas()) {
-			for (const b of o.estado.beneficios) {
+			for (const b of this.beneficiosValidos(o)) {
 				if (b.startsWith("pericia:")) set.add(b.slice(8));
 				// benefício que treina perícias (origens regionais de Ubani: Celebrante da Vida, Verdugo da Morte)
 				else if (b.startsWith("poder:")) (poder(this.dados, b.slice(6))?.periciasOrigem ?? []).forEach((k) => set.add(k));
@@ -642,6 +721,8 @@ export class ModeloConstrutor {
 			if (o.def.especial === "mundana") (o.def.periciasMundanas ?? []).forEach((k) => set.add(k));
 			if (o.estado.amnPericia) set.add(o.estado.amnPericia);
 		}
+		// Origem em Construção com origem de um benefício só: a perícia de classe que perdeu o treinamento
+		if (this.periciaPerdida) set.delete(this.periciaPerdida);
 		return set;
 	}
 
@@ -852,15 +933,66 @@ export class ModeloConstrutor {
 
 	/** Revisão: algum poder geral escolhido não atende o pré-requisito com a ficha final? */
 	pendenciaPreRequisitos() {
+		return this.poderSemPreRequisito()?.texto ?? null;
+	}
+
+	/** Primeiro poder geral do plano com pré-requisito não atendido: {poder, prefixo, texto} ou null. */
+	poderSemPreRequisito() {
 		if (!this.lerPreRequisito) return null;
 		const ficha = this.fichaProvisoria();
 		for (const g of this.plano().gruposPoderes) {
 			for (const p of g.poderes) {
 				const r = this.preRequisito(p, ficha);
-				if (r && !r.ok) return `Pré-requisito não atendido: ${p.name} (${r.falhas.join(", ")}). Troque o poder ou ajuste a ficha.`;
+				if (r && !r.ok) return { poder: p, prefixo: g.prefixo, texto: `Pré-requisito não atendido: ${p.name} (${r.falhas.join(", ")}). Troque o poder ou ajuste a ficha.` };
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Revisão: os passos que impedem a criação, para marcar na barra lateral. Map(índice do passo → motivo).
+	 * Cada passo com pendência, a Revisão sem nome e o passo onde foi escolhido um poder sem pré-requisito.
+	 */
+	problemasRevisao() {
+		const passos = this.passos();
+		const out = new Map();
+		passos.forEach((p, i) => {
+			if (p.id === "revisao") return;
+			const pend = this.pendencia(p);
+			if (pend) out.set(i, pend);
+		});
+		const iRevisao = passos.findIndex((p) => p.id === "revisao");
+		if (iRevisao >= 0 && !this.estado.nome?.trim()) out.set(iRevisao, "Dê um nome ao personagem.");
+		const sem = this.poderSemPreRequisito();
+		if (sem) {
+			const i = this.#passoDoPoder(sem.poder.name, sem.prefixo, passos);
+			if (i >= 0 && !out.has(i)) out.set(i, sem.texto);
+		}
+		return out;
+	}
+
+	/** Índice do passo onde o poder do plano foi escolhido, pelo grupo (prefixo) dele; -1 se não houver. */
+	#passoDoPoder(nome, prefixo, passos) {
+		const e = this.estado;
+		const achar = (id, sub = null) => passos.findIndex((p) => p.id === id && (!sub || p.sub === sub));
+		switch (prefixo) {
+			case "R": return achar("raca");
+			case "D": return achar("devocao");
+			case "I": return achar("idade");
+			case "1": return achar("classe");
+			case PREFIXO_OBJETIVO: return achar("objetivo");
+			case "C": {
+				const daIdade = (e.idade?.complicacoes ?? []).includes(nome) || e.idade?.poderGeral === nome;
+				return daIdade ? achar("idade") : achar("complicacoes");
+			}
+			case "O": {
+				const o = this.origensAtivas().find(({ estado: x }) => x.beneficios.includes(`poder:${nome}`)
+					|| Object.values(x.grupos ?? {}).includes(nome) || Object.values(x.escolhasPoder ?? {}).includes(nome)
+					|| x.amnPoder === nome || Object.values(x.itens ?? {}).includes(nome));
+				return o ? achar("origem", o.chave) : achar("origem");
+			}
+		}
+		return -1;
 	}
 
 	/**
@@ -873,11 +1005,58 @@ export class ModeloConstrutor {
 		const base = variantesDe(this.dadosNivel?.progressao, this.dados.variantes)[c.name];
 		const listas = new Set([c.name, base].filter(Boolean).map(normalizar));
 		const ja = new Set(this.plano().gruposPoderes.flatMap((g) => g.poderes.map((p) => p.name)));
+		// como na subida de nível: o Aumento de Atributo (um por atributo, lista "Geral" dos poderes de classe)
+		// entra sem a homebrew do Aumento por patamar; Velho e Ancião não o escolhem para atributos físicos
+		let homebrew = false;
+		try { homebrew = !!game.settings.get(MODULE_ID, "aumentoAtributoPatamar"); } catch (err) { homebrew = false; }
+		const fisicos = new Set(AUMENTOS_DE_ATRIBUTO.slice(0, 3));
+		const aumento = (p) => AUMENTOS_DE_ATRIBUTO.includes(p.name) && !homebrew && !(this.semAumentoFisicoPorIdade && fisicos.has(p.name));
 		return this.dados.poderes
-			.filter((p) => p.system?.tipo === "classe" && listas.has(normalizar(p.system?.subtipo)))
+			.filter((p) => (p.system?.tipo === "classe" && listas.has(normalizar(p.system?.subtipo))) || (p.system?.tipo === "classe" && aumento(p)) || p.system?.tipo === "geral")
 			.filter((p) => poderSelecionavel(this.dados, p) && this.poderListavel(p))
 			.filter((p) => !ja.has(p.name) || p.name === atual)
 			.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+	}
+
+	/**
+	 * Duplo Feérico: habilidades de 1º nível das classes do Tormenta20 (compêndio do sistema), menos as da
+	 * classe do personagem (e da classe básica, se for variante). [{poder, classe}], por classe e nome.
+	 */
+	habilidadesDeOutrasClasses() {
+		const c = this.classe;
+		if (!c || !this.dados) return [];
+		const base = variantesDe(this.dadosNivel?.progressao, this.dados.variantes)[c.name] ?? this.dados.regrasClasses[c.name]?.variante;
+		const fora = new Set([c.name, base].filter(Boolean).map(normalizar));
+		const out = [];
+		const vistos = new Set();
+		for (const cl of this.dados.classes) {
+			if (!String(cl.uuid ?? "").startsWith("Compendium.tormenta20.") || fora.has(normalizar(cl.name))) continue;
+			for (const n of this.dados.regrasClasses[cl.name]?.habilidades ?? []) {
+				const p = poder(this.dados, n);
+				if (!p || vistos.has(p.name)) continue;
+				vistos.add(p.name);
+				out.push({ poder: p, classe: cl.name });
+			}
+		}
+		return out.sort((a, b) => a.classe.localeCompare(b.classe, "pt-BR") || a.poder.name.localeCompare(b.poder.name, "pt-BR"));
+	}
+
+	/**
+	 * Habilidade Magias escolhida pelo Duplo Feérico: {classe, tipo, atributo} do conjurador da classe dona dela
+	 * (a magia única é de 1º círculo desse tipo, ou universal), ou null se a habilidade não é Magias.
+	 */
+	magiaDaHabilidadeOrigem(nome) {
+		if (!nome || !/^magias\b/i.test(nome)) return null;
+		const h = this.habilidadesDeOutrasClasses().find((x) => x.poder.name === nome);
+		const conj = h ? this.dados.regrasClasses[h.classe]?.conjurador : null;
+		return conj ? { classe: h.classe, tipo: conj.tipo, atributo: conj.atributo } : null;
+	}
+
+	/** Magias de 1º círculo que a habilidade Magias do Duplo Feérico pode ensinar. */
+	magiasDaHabilidadeOrigem(nome) {
+		const mag = this.magiaDaHabilidadeOrigem(nome);
+		if (!mag) return [];
+		return this.dados.magias.filter((m) => circuloMagia(m) === 1 && [mag.tipo, "uni"].includes(m.system.tipo));
 	}
 
 	/** Pendência de um benefício de origem que manda escolher outro poder (Futura Lenda), ou null. */
@@ -888,6 +1067,15 @@ export class ModeloConstrutor {
 		if (!escolhido) return `${nome}: escolha ${esc.rotulo}.`;
 		const p = poder(this.dados, escolhido);
 		if (!p) return `${nome}: escolha ${esc.rotulo}.`;
+		if (this.semAumentoFisicoPorIdade && AUMENTOS_DE_ATRIBUTO.slice(0, 3).includes(p.name)) {
+			return `${nome}: pela idade (${this.faixaIdade.nome}), não pode ser Aumento de Atributo para atributo físico. Troque a escolha.`;
+		}
+		if (esc.lista === "habilidadeOutraClasse") {
+			if (!this.habilidadesDeOutrasClasses().some((x) => x.poder.name === p.name)) return `${nome}: ${p.name} é da sua classe; escolha uma habilidade de outra classe.`;
+			const validas = new Set(this.magiasDaHabilidadeOrigem(p.name).map((m) => m.uuid));
+			if (validas.size && !validas.has(o.escolhasMagia?.[nome])) return `${nome}: escolha a magia de ${p.name}.`;
+			return null;
+		}
 		const r = this.preRequisito(p, this.fichaProvisoria(), { classe: true });
 		if (r && !r.ok) return `${nome}: ${p.name} não atende o pré-requisito (${r.falhas.join(", ")}). Troque o poder.`;
 		return null;
@@ -916,6 +1104,8 @@ export class ModeloConstrutor {
 	itensDaOrigem(def, est) {
 		const out = [];
 		(def.itens ?? []).forEach((it, i) => {
+			// parceiro (montaria do Amigo dos Animais): não é item, entra como poder de origem (plano)
+			if (it?.parceiro) return;
 			if (typeof it === "string") out.push({ nome: it, qtd: 1 });
 			else if (it.nome) out.push({ nome: it.nome, qtd: it.qtd ?? 1 });
 			else if (it.texto) out.push({ nome: it.texto, qtd: 1, texto: true });
@@ -1000,14 +1190,35 @@ export class ModeloConstrutor {
 
 		const itens = [];
 		const addOrigem = adicionar(poderesOrigem);
+		const magiasDeOrigem = [];
 		for (const o of this.origensAtivas()) {
-			for (const b of o.estado.beneficios) {
+			const beneficios = this.beneficiosValidos(o);
+			for (const b of beneficios) {
 				if (b.startsWith("poder:")) addOrigem(b.slice(6));
 				if (b.startsWith("grupo:") && o.estado.grupos[b.slice(6)]) addOrigem(o.estado.grupos[b.slice(6)]);
 				// Futura Lenda e afins: o poder escolhido pelo benefício
-				if (b.startsWith("poder:") && o.estado.escolhasPoder?.[b.slice(6)]) addOrigem(o.estado.escolhasPoder[b.slice(6)]);
+				const escolhido = b.startsWith("poder:") ? o.estado.escolhasPoder?.[b.slice(6)] : null;
+				if (escolhido) {
+					addOrigem(escolhido);
+					// Duplo Feérico: a habilidade de outra classe (e, se for Magias, a magia única e +1 PM)
+					const esc = escolhaDoPoder(b.slice(6));
+					const p = esc?.lista === "habilidadeOutraClasse" ? poder(this.dados, escolhido) : null;
+					if (p) {
+						const h = this.habilidadesDeOutrasClasses().find((x) => x.poder.name === p.name);
+						const mag = this.magiaDaHabilidadeOrigem(p.name);
+						const m = mag ? this.dados.magias.find((x) => x.uuid === o.estado.escolhasMagia?.[b.slice(6)]) : null;
+						if (m) magiasDeOrigem.push({ doc: m, atributo: mag.atributo, prefixo: "O" });
+						const partes = [`${b.slice(6)}: habilidade de ${h?.classe ?? "outra classe"}, usada como se você tivesse 1 nível nessa classe`];
+						if (mag) partes.push(`aprende uma única magia${m ? ` (${m.name})` : ""} e recebe +1 PM, sem somar o atributo-chave nos PM`);
+						else if (this.dados.regrasPoderesClasse[p.name]?.tipo) partes.push("as escolhas desta habilidade ficam para completar na ficha");
+						ajustesRaciais[p.uuid] = {
+							...(ajustesRaciais[p.uuid] ?? {}), anotacao: `${partes.join("; ")}.`,
+							...(mag ? { pmBonus: 1, semAtributoPm: true } : {})
+						};
+					}
+				}
 				// Herança escolhida duas vezes: um poder só, com a nota
-				const duas = b.startsWith("poder2:") && o.estado.beneficios.includes(`poder:${b.slice(7)}`) ? poderDuasVezes(b.slice(7)) : null;
+				const duas = b.startsWith("poder2:") && beneficios.includes(`poder:${b.slice(7)}`) ? poderDuasVezes(b.slice(7)) : null;
 				const p2 = duas ? poder(this.dados, b.slice(7)) : null;
 				if (p2) ajustesRaciais[p2.uuid] = { ...(ajustesRaciais[p2.uuid] ?? {}), anotacao: duas.nota };
 			}
@@ -1023,7 +1234,9 @@ export class ModeloConstrutor {
 				const p = o.def.rdPorEnergia && o.estado.amnPoder ? poder(this.dados, o.def.poder) : null;
 				if (p) ajustesRaciais[p.uuid] = { ...(ajustesRaciais[p.uuid] ?? {}), ...reducaoPorEnergia(o.estado.amnPoder, this.dados.divindades) };
 			}
-			itens.push(...this.itensDaOrigem(o.def, o.estado));
+			itens.push(...this.itensDaOrigem(o.def, { ...o.estado, beneficios }));
+			// parceiro escolhido nos itens (Amigo dos Animais: a montaria) entra como poder de origem
+			(o.def.itens ?? []).forEach((it, i) => { if (it?.parceiro && o.estado.itens?.[i]) addOrigem(o.estado.itens[i]); });
 		}
 
 		const devoto = this.ehDevoto;
@@ -1129,7 +1342,7 @@ export class ModeloConstrutor {
 			.flatMap(({ p, prefixo }) => (p.magiasConcedidas ?? []).map((n) => magiaPorNome(this.dados, n)).filter(Boolean).map((doc) => ({ doc, atributo: p.atributoMagias ?? null, prefixo })));
 		// magia escolhida num poder concedido (Centelha Mágica): prefixo dos concedidos
 		const daDevocaoMagias = daDevocao.magias.map((m) => ({ ...m, prefixo: "D" }));
-		const magiasDePoderesClasse = unicas([...daClasse.magias, ...daDevocaoMagias, ...deOutrosPoderes]);
+		const magiasDePoderesClasse = unicas([...daClasse.magias, ...daDevocaoMagias, ...magiasDeOrigem, ...deOutrosPoderes]);
 
 		let conjuracao = this.conjurador?.atributo ?? null;
 		for (const esc of this.escolhasAtivas()) {

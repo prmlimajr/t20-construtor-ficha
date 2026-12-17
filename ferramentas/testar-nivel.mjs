@@ -1465,6 +1465,51 @@ if (sup) {
 		conferir(!lista(v, 1).poderesClasse.some((o) => /^Aumento de Atributo/.test(o.nome)), "homebrew (1): no 6º nível, Aumento continua fora dos poderes de classe");
 	}
 	console.log("  ✓ conferido (poder de classe uma vez por patamar; homebrew: um ou dois Aumentos nos 5º/11º níveis, atributos diferentes)");
+
+	// Idades Variadas: Velho (Ai Minhas Costas) e Ancião não escolhem Aumento de Atributo para atributos físicos
+	{
+		const velho = { name: "Ai Minhas Costas", system: {}, effects: [] };
+		const v = virtualDe(novoAtor("Guerreiro", [...docs1, velho]), "aumento velho");
+		const n = lista(v, false);
+		const fis = ["Força", "Destreza", "Constituição"].map((a) => n.poderesClasse.find((o) => o.nome === aumento(a)));
+		const men = ["Inteligência", "Sabedoria", "Carisma"].map((a) => n.poderesClasse.find((o) => o.nome === aumento(a)));
+		conferir(fis.every((o) => o && !o.disponivel && /Pela idade/.test(o.motivo)) && men.every((o) => o?.disponivel),
+			`velho: Aumentos físicos bloqueados pela idade, mentais livres (${fis.map((o) => o?.motivo).join(" | ")})`);
+		const vh = virtualDe(novoAtor("Guerreiro", [...docs1, velho]), "aumento velho homebrew");
+		for (let i = 2; i <= 4; i++) await subir(vh, true);
+		const doPatamar = lista(vh, true).escolhas.filter((e) => e.distinto === "aumentoAtributo");
+		conferir(doPatamar.length === 2 && doPatamar.every((e) => e.opcoes.length === 3 && e.opcoes.every((o) => /Inteligência|Sabedoria|Carisma/.test(o.nome))),
+			`velho (homebrew): no 5º nível, só Aumentos mentais (${doPatamar[0]?.opcoes.map((o) => o.nome)})`);
+		console.log("  ✓ conferido (Velho/Ancião: sem Aumento de Atributo físico)");
+	}
+}
+
+/* ---------- 6e. Idades Variadas: a criação só termina quando a ficha chega ao nível da idade ---------- */
+{
+	console.log("\nCriação até o nível da idade:");
+	const { SubirNivel } = await import("../scripts/subir-nivel.js");
+	const ator = Object.assign(novoAtor("Guerreiro", [], { criacaoAteNivel: 3 }), { id: "criacao", name: "Teste", isOwner: true });
+	const jogoAntes = globalThis.game;
+	globalThis.game = { ...(jogoAntes ?? {}), actors: { has: (id) => id === "criacao" } };
+	const win = new SubirNivel(ator);
+	conferir(win.nivelCriacao === 3 && win.nivelFicha === 1, `ficha de 1º nível com criação até o 3º (${win.nivelCriacao}, ${win.nivelFicha})`);
+	let fechou = false;
+	const fechar = Object.getPrototypeOf(Object.getPrototypeOf(win)).close;
+	Object.getPrototypeOf(Object.getPrototypeOf(win)).close = async function () { fechou = true; return this; };
+	try {
+		await win.close();
+		conferir(!fechou, "fechar a janela antes de chegar ao 3º nível é bloqueado");
+		await win.close({ force: true });
+		conferir(fechou, "com force (fim da criação), a janela fecha");
+		ator.flags["t20-construtor-ficha"].criacaoAteNivel = 1;
+		fechou = false;
+		await new SubirNivel(ator).close();
+		conferir(fechou, "criação já concluída: fecha normalmente");
+	} finally {
+		Object.getPrototypeOf(Object.getPrototypeOf(win)).close = fechar;
+		globalThis.game = jogoAntes;
+	}
+	console.log("  ✓ conferido");
 }
 
 /* ---------- 7. Plano de builds: árvore, validação e a janela preenchida pelo plano ---------- */

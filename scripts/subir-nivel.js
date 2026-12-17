@@ -81,6 +81,32 @@ export class SubirNivel extends HandlebarsApplicationMixin(ApplicationV2) {
 		return `Subir de nível — ${this.actor.name}`;
 	}
 
+	/**
+	 * Idades Variadas (Maduro, Velho, Ancião): nível em que a criação do personagem termina (0 = não está
+	 * em criação). Gravado pelo construtor ao concluir o 1º nível; sai quando o personagem chega a ele.
+	 */
+	get nivelCriacao() {
+		return Number(this.actor.getFlag?.(MODULE_ID, "criacaoAteNivel")) || 0;
+	}
+
+	/** Nível de personagem da ficha (soma dos níveis das classes). */
+	get nivelFicha() {
+		return [...(this.actor.items ?? [])].filter((i) => i.type === "classe").reduce((s, c) => s + (Number(c.system?.niveis) || 0), 0);
+	}
+
+	/** Em criação, o assistente só fecha depois de subir os níveis extras da idade (ou com force: true). */
+	async close(options = {}) {
+		const alvo = this.nivelCriacao;
+		if (alvo && !options.force && this.actor.isOwner && game.actors?.has?.(this.actor.id)) {
+			const faltam = alvo - this.nivelFicha;
+			if (faltam > 0) {
+				ui.notifications.warn(`Termine a criação de ${this.actor.name}: suba até o ${alvo}º nível (falta${faltam > 1 ? "m" : ""} ${faltam}).`);
+				return this;
+			}
+		}
+		return super.close(options);
+	}
+
 	async #carregar() {
 		const [dados, { progressao, correcoes }] = await Promise.all([carregarDados(), carregarDadosNivel()]);
 		this.lerPreRequisito = leitorDe(dados, correcoes);
@@ -126,9 +152,18 @@ export class SubirNivel extends HandlebarsApplicationMixin(ApplicationV2) {
 			...contexto,
 			...(slideout ? { slideout } : {}),
 			plano: this.plano,
+			// criação com níveis extras da idade em andamento (só aparece nesse caso)
+			...(this.#ctxCriacao() ? { criacao: this.#ctxCriacao() } : {}),
 			// salvar como plano: só com o nível completo
 			salvarPlano: !!calculo.nivel && !this.etapas.pendencia(calculo.nivel)
 		};
+	}
+
+	/** Aviso da criação em andamento (níveis extras da idade): {alvo, faltam, varios} ou null. */
+	#ctxCriacao() {
+		const alvo = this.nivelCriacao;
+		const faltam = alvo - this.nivelFicha;
+		return alvo && faltam > 0 ? { alvo, faltam, varios: faltam > 1 } : null;
 	}
 
 	/**
@@ -411,6 +446,8 @@ export class SubirNivel extends HandlebarsApplicationMixin(ApplicationV2) {
 	async #perguntarOutroNivel(animacao) {
 		await animacao;
 		if (!this.rendered) return;
+		// criação com níveis extras da idade: sem pergunta até chegar ao nível da idade; ao chegar, conclui
+		if (this.nivelCriacao) return this.#seguirCriacao();
 		const { ficha, bloqueio } = this.etapas.calcular();
 		if (bloqueio) return;
 		const continuar = await foundry.applications.api.DialogV2.confirm({
@@ -420,6 +457,25 @@ export class SubirNivel extends HandlebarsApplicationMixin(ApplicationV2) {
 			no: { label: "Não, fechar", default: true }
 		});
 		if (continuar === false) this.close();
+	}
+
+	/** Criação com níveis extras: avisa quantos faltam ou, no nível da idade, conclui a criação e fecha. */
+	async #seguirCriacao() {
+		const alvo = this.nivelCriacao;
+		const faltam = alvo - this.nivelFicha;
+		if (faltam > 0) {
+			ui.notifications.info(`Falta${faltam > 1 ? "m" : ""} ${faltam} nível(is) para concluir a criação de ${this.actor.name}.`);
+			return;
+		}
+		await this.actor.unsetFlag(MODULE_ID, "criacaoAteNivel");
+		const nome = foundry.utils.escapeHTML?.(this.actor.name) ?? this.actor.name;
+		await foundry.applications.api.DialogV2.prompt({
+			window: { title: "Personagem criado" },
+			content: `<p>${nome} chegou ao ${alvo}º nível: a criação do personagem está concluída.</p>`,
+			ok: { label: "Concluir" }
+		}).catch(() => null);
+		ui.notifications.info(`${this.actor.name} está pronto para a aventura!`);
+		return this.close({ force: true });
 	}
 
 	/** Comportamento original do "+" da ficha: compêndio de classes (para multiclasse, arrastando a classe). */

@@ -33,8 +33,33 @@
 		{{/if}}
 
 		{{#if info.semOrigem}}<p class="cf-nota"><i class="fa-solid fa-triangle-exclamation"></i> Sem Origem: os passos de origem deixam de existir e nenhum benefício de origem vai para a ficha.</p>{{/if}}
-		{{#if info.umBeneficio}}<p class="cf-nota"><i class="fa-solid fa-triangle-exclamation"></i> Origem em Construção: só um benefício de origem{{#if info.menosPericia}}; como sua origem tem um benefício só, você treina uma perícia de classe a menos (revise o passo Perícias){{/if}}.</p>{{/if}}
-		{{#if info.niveisExtras}}<p class="cf-nota"><i class="fa-solid fa-arrow-up"></i> Começa {{info.niveisExtras}} nível(is) acima do grupo. O construtor cria a ficha no 1º nível: suba os níveis extras na ficha depois.</p>{{/if}}
+		{{#if info.origemEmConstrucao}}{{#unless info.construcao}}<p class="cf-nota"><i class="fa-solid fa-triangle-exclamation"></i> Origem em Construção: você perde um dos benefícios da sua origem profissional (se ela tem um benefício só, perde o treinamento numa perícia de classe). A escolha aparece aqui depois de escolher esta idade.</p>{{/unless}}{{/if}}
+		{{#if info.construcao}}
+		<div class="cf-bloco cf-escolha-racial">
+			{{#if info.construcao.perdePericia}}
+			<div class="cf-escolha-titulo">
+				{{#if info.construcao.pericia.escolhido}}<i class="fa-solid fa-circle-check"></i>{{else}}<i class="fa-solid fa-circle-exclamation"></i>{{/if}}
+				<span>Origem em Construção: {{#if info.construcao.origem}}{{info.construcao.origem}} tem{{else}}sua origem tem{{/if}} um benefício só; escolha a perícia de classe que perde o treinamento</span>
+			</div>
+			{{#if info.construcao.pericia}}{{> "modules/t20-construtor-ficha/templates/partes/abrir.hbs" info.construcao.pericia}}
+			{{else}}<p class="cf-nota">Nenhuma perícia treinada pela classe para perder: revise o passo Perícias.</p>{{/if}}
+			{{else}}
+			<div class="cf-escolha-titulo">
+				{{#if info.construcao.beneficios.length}}<i class="fa-solid fa-circle-exclamation"></i>{{/if}}
+				<span>Origem em Construção: escolha o benefício de {{#if info.construcao.origem}}{{info.construcao.origem}}{{else}}sua origem profissional{{/if}} que sai da ficha</span>
+			</div>
+			{{#each info.construcao.beneficios}}
+			<button type="button" class="cf-card cf-card-linha {{#if selecionado}}selecionado{{/if}}" data-action="definir" data-campo="idade.excluirBeneficio" data-valor="{{id}}">
+				<span class="cf-card-texto"><span class="cf-card-nome">{{#if selecionado}}<i class="fa-solid fa-ban"></i> {{/if}}{{nome}}</span>{{#if selecionado}}<span class="cf-card-sub">Excluído da ficha</span>{{/if}}</span>
+			</button>
+			{{else}}
+			<p class="cf-nota">Escolha primeiro os benefícios da origem profissional (passo Origem).</p>
+			{{/each}}
+			{{/if}}
+		</div>
+		{{/if}}
+		{{#if info.semAumentoFisico}}<p class="cf-nota"><i class="fa-solid fa-triangle-exclamation"></i> Não pode escolher o poder Aumento de Atributo para Força, Destreza ou Constituição.</p>{{/if}}
+		{{#if info.niveisExtras}}<p class="cf-nota"><i class="fa-solid fa-arrow-up"></i> Começa {{info.niveisExtras}} nível(is) acima do grupo. Depois de concluir o 1º nível, o assistente de subir de nível abre e a criação só termina quando o personagem chegar ao {{info.nivelFinal}}º nível.</p>{{/if}}
 
 		{{#if info.poderGeral}}
 		<div class="cf-bloco cf-escolha-racial">

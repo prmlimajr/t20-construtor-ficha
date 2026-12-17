@@ -49,9 +49,14 @@ export const INVALIDACOES = [
 				e.complicacoes = [];
 				e.complicacaoPoder = "";
 			}
-			// Futura Lenda: o poder escolhido era da classe anterior (o atributo do Aspirante a Herói continua)
+			// Futura Lenda e Duplo Feérico: o poder escolhido dependia da classe anterior (o atributo do Aspirante
+			// a Herói continua); a magia da habilidade Magias do Duplo Feérico sai junto
 			for (const o of Object.values(e.origens ?? {})) {
-				for (const nome of Object.keys(o?.escolhasPoder ?? {})) if (escolhaDoPoder(nome)?.daClasse) delete o.escolhasPoder[nome];
+				for (const nome of Object.keys(o?.escolhasPoder ?? {})) {
+					if (!escolhaDoPoder(nome)?.daClasse) continue;
+					delete o.escolhasPoder[nome];
+					delete o.escolhasMagia?.[nome];
+				}
 			}
 		}
 	},
@@ -104,7 +109,15 @@ export const INVALIDACOES = [
 		porque: "trocar de origem zera os benefícios escolhidos",
 		aplicar(e, campo) {
 			const sub = campo.split(".")[1];
-			Object.assign(e.origens[sub], { beneficios: [], grupos: {}, escolhasPoder: {}, itens: {}, amnPericia: "", amnPoder: "" });
+			Object.assign(e.origens[sub], { beneficios: [], grupos: {}, escolhasPoder: {}, escolhasMagia: {}, itens: {}, amnPericia: "", amnPoder: "" });
+		}
+	},
+	{
+		campo: /^origens\.\w+\.escolhasPoder\./,
+		porque: "Duplo Feérico: outra habilidade descarta a magia escolhida para a habilidade Magias",
+		aplicar(e, campo) {
+			const [, sub, , ...nome] = campo.split(".");
+			delete e.origens[sub]?.escolhasMagia?.[nome.join(".")];
 		}
 	},
 	{
@@ -123,20 +136,12 @@ export const INVALIDACOES = [
 	},
 	{
 		campo: "idade.faixa",
-		porque: "trocar de faixa zera as complicações e o poder geral de idade, e corta o que a faixa nova não permite",
+		porque: "trocar de faixa zera as complicações e o poder geral de idade e o que a Origem em Construção tirou",
 		aplicar(e) {
 			e.idade.complicacoes = [];
 			e.idade.poderGeral = "";
-			for (const sub of ["principal", "regional"]) {
-				const o = e.origens[sub];
-				const n = this.beneficiosPorOrigem(sub);
-				if (o.beneficios.length > n) {
-					for (const b of o.beneficios.slice(n)) if (b.startsWith("grupo:")) delete o.grupos[b.slice(6)];
-					o.beneficios = o.beneficios.slice(0, n);
-				}
-			}
-			const r = this.regrasClasse;
-			if (r && e.periciasClasse.length > r.numero) e.periciasClasse = e.periciasClasse.slice(0, r.numero);
+			e.idade.excluirBeneficio = "";
+			e.idade.perderPericia = "";
 		}
 	},
 	{
@@ -192,7 +197,7 @@ export const AJUSTES = [
 	{
 		porque: "perícias por Inteligência acima do permitido são descartadas",
 		aplicar(e) {
-			const nInt = Math.max(0, this.atributoFinal("int"));
+			const nInt = this.qtdPericiasInt;
 			if (e.periciasInt.length > nInt) e.periciasInt = e.periciasInt.slice(0, nInt);
 		}
 	},
@@ -216,6 +221,14 @@ export const AJUSTES = [
 		porque: "escolhas internas dos poderes concedidos: as dos escolhidos no formato certo; as dos que saíram (ex.: a magia da Centelha Mágica) são descartadas",
 		aplicar() {
 			this.prepararEscolhasDevocao();
+		}
+	},
+	{
+		porque: "Origem em Construção: o benefício excluído tem de estar entre os escolhidos na origem profissional, e a perícia perdida entre as de classe",
+		aplicar(e) {
+			if (!e.idade) return;
+			if (e.idade.excluirBeneficio && !this.beneficiosExcluiveis().some((b) => b.id === e.idade.excluirBeneficio)) e.idade.excluirBeneficio = "";
+			if (e.idade.perderPericia && !(this.perdePericiaPorIdade && this.periciasClassePerdiveis().includes(e.idade.perderPericia))) e.idade.perderPericia = "";
 		}
 	},
 	{

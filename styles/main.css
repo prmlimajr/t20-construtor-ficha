@@ -1249,3 +1249,21 @@
 	border-left: 3px solid var(--cf-ouro);
 	background: rgba(0, 0, 0, 0.2);
 }
+
+/* Revisão: passo que impede a criação, marcado na barra lateral (o motivo fica no title) */
+.t20-construtor .cf-passo.problema {
+	border: 1px dashed #ffb347;
+	background: rgba(255, 179, 71, 0.18);
+}
+.t20-construtor .cf-passo.problema .cf-num {
+	background: #fff3cd;
+	border-color: #ffb347;
+	color: #9b1c1c;
+}
+.t20-construtor .cf-passo.problema.atual { border-style: solid; }
+
+/* Idade: Origem em Construção, benefício da origem profissional que sai da ficha */
+.t20-construtor .cf-idade .cf-card-linha {
+	width: 100%;
+	margin-top: 4px;
+}

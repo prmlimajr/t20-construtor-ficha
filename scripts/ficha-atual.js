@@ -93,9 +93,15 @@ export function lerFicha(actor, { regrasClasses = {}, variantes = {} } = {}) {
 	const circuloMax = magiasItens.reduce((max, m) => Math.max(max, Number(m.system?.circulo) || 0), 0);
 	const temMagias = magiasItens.length > 0 || poderes.some((p) => /^magias\b/.test(normalizar(nomeBase(p.name))));
 
+	// Idades Variadas: Velho (Ai Minhas Costas) e Ancião (O Inverno da Vida) não escolhem Aumento de Atributo
+	// para atributos físicos
+	const semAumentoFisico = poderes.some((p) => ["ai minhas costas", "o inverno da vida"].includes(normalizar(nomeBase(p.name))));
+
 	return {
 		classes,
 		nivel,
+		/** Idades Variadas (Velho, Ancião): não pode escolher Aumento de Atributo para For, Des ou Con. */
+		semAumentoFisico,
 		niveisDeClasse,
 		atributos,
 		pericias,

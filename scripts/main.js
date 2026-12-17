@@ -240,6 +240,21 @@ Hooks.on("renderActorSheet", (sheet, html) => {
 	});
 });
 
+/**
+ * Idades Variadas (Maduro, Velho, Ancião): a criação só termina ao subir os níveis extras da idade. Se ela
+ * ficou pela metade (a página recarregou, por exemplo), abrir a ficha reabre o assistente de subir de nível.
+ */
+function retomarCriacao(actor) {
+	const alvo = Number(actor?.getFlag?.(MODULE_ID, "criacaoAteNivel")) || 0;
+	if (!alvo || actor.type !== "character" || !actor.isOwner) return;
+	const nivel = actor.items.filter((i) => i.type === "classe").reduce((s, c) => s + (Number(c.system?.niveis) || 0), 0);
+	if (nivel >= alvo || foundry.applications.instances?.get(`t20cf-nivel-${actor.id}`)) return;
+	ui.notifications.info(`${actor.name} ainda está em criação: suba até o ${alvo}º nível para concluir.`);
+	abrirSubirNivel(actor);
+}
+Hooks.on("renderActorSheet", (sheet) => retomarCriacao(sheet.actor));
+Hooks.on("renderActorSheetV2", (sheet) => retomarCriacao(sheet.document));
+
 /* Caso a ficha seja ApplicationV2 numa versão futura do sistema */
 Hooks.on("getHeaderControlsActorSheetV2", (sheet, controls) => {
 	const actor = sheet.document;

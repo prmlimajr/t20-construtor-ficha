@@ -1,6 +1,6 @@
 {{!--
 	Cartão selecionável (poder ou benefício): clicar no cartão marca/desmarca; a descrição fica sempre visível.
-	Contexto: nome, img, rotulo, atributo, detalhe, descricao, selecionado, bloqueado, motivo, grupo,
+	Contexto: nome, img, rotulo, atributo, detalhe, descricao, selecionado, bloqueado, motivo, grupo, grupo2 (uma segunda escolha, ex.: a magia do Duplo Feérico),
 	e para a ação: campo, valor, limite (sem campo = só exibição).
 --}}
 <div class="cf-poder-card {{#if selecionado}}selecionado{{/if}} {{#if bloqueado}}bloqueado{{/if}} {{#if campo}}clicavel{{/if}}"
@@ -15,4 +15,5 @@
 	</div>
 	{{#if descricao}}<div class="cf-descricao">{{{descricao}}}</div>{{/if}}
 	{{#if grupo}}<div class="cf-abrir-linha">{{> "modules/t20-construtor-ficha/templates/partes/abrir.hbs" grupo}}</div>{{/if}}
+	{{#if grupo2}}<div class="cf-abrir-linha">{{> "modules/t20-construtor-ficha/templates/partes/abrir.hbs" grupo2}}</div>{{/if}}
 </div>

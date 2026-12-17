@@ -12,7 +12,9 @@ const PACKS = {
 	classes: "tormenta20.classes",
 	poderes: "tormenta20.poderes",
 	magias: "tormenta20.magias",
-	equipamentos: "tormenta20.equipamentos"
+	equipamentos: "tormenta20.equipamentos",
+	// parceiros: as montarias que a origem Amigo dos Animais dá ("Montaria: Cavalo")
+	parceiros: "tormenta20.parceiros"
 };
 
 let cache = null;
@@ -141,11 +143,12 @@ async function carregar() {
 	// todos os compêndios ao mesmo tempo (é a parte demorada)
 	const packEfeitos = game.packs.get("tormenta20.efeitos");
 	const packEquip = game.packs.get(PACKS.equipamentos);
-	const [racas, classes, poderes, magias, efeitos, indiceEquip, sup] = await Promise.all([
+	const [racas, classes, poderes, magias, parceiros, efeitos, indiceEquip, sup] = await Promise.all([
 		documentos("racas"),
 		documentos("classes"),
 		documentos("poderes"),
 		documentos("magias"),
+		documentos("parceiros"),
 		packEfeitos ? packEfeitos.getDocuments() : [],
 		packEquip ? packEquip.getDocuments() : [],
 		carregarSuplementos({
@@ -183,7 +186,8 @@ async function carregar() {
 		classes: [...classes, ...sup.classes.map(comClasseReescrita), ...classesDoConstrutor(classes)].sort(ordenar),
 		magias: [...magias, ...sup.magias.filter((m) => !nomesMagias.has(normalizar(m.name)))].sort(ordenar),
 		poderes: todosPoderes,
-		poderesPorNome: porNome(todosPoderes),
+		// as montarias do compêndio de parceiros só entram na busca por nome (não aparecem nas listas de poderes)
+		poderesPorNome: porNome([...todosPoderes, ...parceiros.filter((p) => p.type === "poder")]),
 		equipPorNome,
 		// só armas "de verdade": pasta Armas, com proficiência (exclui Ataque desarmado,
 		// itens de origem como Rolo de macarrão e esotéricos como Cajado Arcano)
@@ -987,7 +991,7 @@ const PODERES_DO_CONSTRUTOR = [
 			["system.pericias.sobr.bonus", 2]
 		])]
 	},
-	// Naidora (Promessas Sopradas na Brisa; SDD/fontes/ceruleo.pdf). Sentidos Élficos é a habilidade do elfo do sistema
+	// Naidora (Duelo de Dragões; SDD/fontes/ceruleo.pdf). Sentidos Élficos é a habilidade do elfo do sistema
 	{
 		nome: "Alma das Nuvens",
 		tipo: "racial", subtipo: "Naidora", exclusivo: true,
@@ -1970,11 +1974,11 @@ const RACAS_DO_CONSTRUTOR = [
 	{
 		nome: "Naidora",
 		modelo: "Elfo",
-		livro: "Promessas Sopradas na Brisa",
+		livro: "Duelo de Dragões",
 		img: "systems/tormenta20/icons/racas/elfo.webp",
 		atributos: { for: 0, des: 2, con: -1, int: 0, sab: 0, car: 1 },
 		habilidades: ["Alma das Nuvens", "Asas Emplumadas", "Sentidos Élficos"],
-		descricao: "<p>Naidora (<em>Promessas Sopradas na Brisa</em>). Descendentes de Hydora, Dragão-Rei dos Ventos, e da exploradora elfa Hana, os naidora (nailanandora, ou elfos-do-céu) são elfos alados de pele azulada, extremamente raros e nômades. Destreza +2, Carisma +1, Constituição –1. Longevidade x5. Devotos: Hyninn, Kallyadranoch e Nimb.</p>"
+		descricao: "<p>Naidora (<em>Duelo de Dragões</em>). Descendentes de Hydora, Dragão-Rei dos Ventos, e da exploradora elfa Hana, os naidora (nailanandora, ou elfos-do-céu) são elfos alados de pele azulada, extremamente raros e nômades. Destreza +2, Carisma +1, Constituição –1. Longevidade x5. Devotos: Hyninn, Kallyadranoch e Nimb.</p>"
 	},
 	{
 		// variante com atributos próprios: Sabedoria +1 e +1 em dois atributos (sem repetir a Sabedoria)
@@ -2180,6 +2184,7 @@ function verificarReferencias(d) {
 			if (typeof it === "string") checarEquip(it);
 			else if (it.nome) checarEquip(it.nome);
 			else if (it.escolha) it.escolha.forEach(checarEquip);
+			else if (it.parceiro) it.parceiro.forEach(checarPoder);
 		}
 	}
 	for (const div of d.divindades) div.poderes.forEach(checarPoder);
