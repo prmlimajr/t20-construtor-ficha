@@ -370,6 +370,17 @@ export class ModeloConstrutor {
 		return { ...atributosDinamicosRaca(r), titulo: "" };
 	}
 
+	/**
+	 * Raças Abertas: atributos que podem receber dois modificadores positivos, porque a raça deixa o +1
+	 * livre repetir um atributo que ela já aumenta (vampiro: Carisma; galokk: Força e Constituição;
+	 * meio-elfo: Inteligência). Vem da regra "atributosLivres" de data/racas.json.
+	 */
+	atributosRepetiveis(r = this.raca) {
+		const regra = r ? this.dados.regrasRacas[`raca:${r.name}`]?.atributosLivres : null;
+		if (!regra) return [];
+		return ATRIBUTOS.filter((k) => Number(r.system.atributos?.[k] ?? 0) > 0 && regra.lista.includes(k));
+	}
+
 	/** +1 extras da raça liberados por outra escolha dela (duende de Natureza Animal): [{id, titulo, nota}]. */
 	atributosExtrasRaca() {
 		const r = this.raca;

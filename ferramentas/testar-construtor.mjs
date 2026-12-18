@@ -1661,6 +1661,32 @@ if (sup) {
 		return { criados, atualizado };
 	};
 
+	// Raças Abertas: o vampiro pode pôr dois +1 em Carisma (o atributo que a raça deixa repetir), mas não três nem o −1
+	{
+		const getOriginal = game.settings.get;
+		game.settings.get = (modulo, chave) => (modulo === "tormenta20" && chave === "openRaces" ? true : getOriginal(modulo, chave));
+		try {
+			const w = await novo("Vampiro");
+			conferir(w.racasAbertas && w.atributosRepetiveis().join() === "car", `Raças Abertas: o vampiro pode repetir Carisma (${w.atributosRepetiveis().join()})`);
+			const mods = w.modificadoresRaca();
+			const abrir = (i, k) => A.atribuirAberto.call(w, null, { dataset: { indice: String(i), valor: k } });
+			const linha = (i, k) => w.ctxRacaAberta(w.raca).linhas[i].atributos.find((a) => a.chave === k);
+			abrir(0, "car");
+			conferir(!linha(1, "car").bloqueado, "Raças Abertas: o segundo +1 do vampiro pode ir para Carisma");
+			abrir(1, "car");
+			const negativo = mods.findIndex((v) => v < 0);
+			conferir(linha(2, "car").bloqueado && linha(negativo, "car").bloqueado, "Raças Abertas: Carisma não aceita um terceiro modificador");
+			abrir(2, "des");
+			abrir(negativo, "con");
+			conferir(w.racial("car") === 2 && w.racial("des") === 1 && w.racial("con") === -1, `Raças Abertas: vampiro com Carisma +2 (Car ${w.racial("car")}, Des ${w.racial("des")}, Con ${w.racial("con")})`);
+			conferir(!/modificadores/.test(w.pendencia({ id: "raca" }) ?? ""), "Raças Abertas: com os modificadores distribuídos, a raça não pede mais nada deles");
+			const humano = await novo("Humano");
+			conferir(!humano.atributosRepetiveis().length, "Raças Abertas: raças sem a regra continuam com um modificador por atributo");
+		} finally {
+			game.settings.get = getOriginal;
+		}
+	}
+
 	// Galokk: For +1, Con +1 e +1 em um atributo qualquer (inclusive Força ou Constituição)
 	{
 		const w = await novo("Galokk");

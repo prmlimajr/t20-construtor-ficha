@@ -136,6 +136,14 @@ export class Tela {
 	ctxRacaAberta(r) {
 		const usados = this.estado.racaAbertos ?? [];
 		const mods = this.modificadoresRaca(r);
+		const repetiveis = this.atributosRepetiveis(r);
+		// um modificador por atributo: os já usados por outra linha ficam bloqueados. Exceção: os atributos
+		// que a raça deixa repetir aceitam dois modificadores positivos (vampiro: Carisma +2).
+		const bloqueado = (i, k) => {
+			const outros = usados.map((x, j) => (j !== i && x === k ? j : -1)).filter((j) => j >= 0);
+			if (!outros.length) return false;
+			return !(repetiveis.includes(k) && outros.length === 1 && mods[i] > 0 && mods[outros[0]] > 0);
+		};
 		return {
 			linhas: mods.map((v, i) => ({
 				indice: i,
@@ -144,8 +152,7 @@ export class Tela {
 				atributos: ATRIBUTOS.map((k) => ({
 					chave: k, nome: NOMES_ATRIBUTOS[k],
 					selecionado: usados[i] === k,
-					// um modificador por atributo: os já usados por outra linha ficam bloqueados
-					bloqueado: usados.some((x, j) => j !== i && x === k)
+					bloqueado: bloqueado(i, k)
 				}))
 			})),
 			feitos: mods.filter((_, i) => usados[i]).length,
