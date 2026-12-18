@@ -116,8 +116,9 @@ export function atributosDinamicosRaca(r) {
 	const ad = r?.system?.atributosDinamicos ?? {};
 	let lista = [...(ad.value ?? [])];
 	const desc = normalizar(ad.description ?? "");
-	const m = /\+1 em (\w+) atributos/.exec(desc);
-	const qtd = m ? numeroPorExtenso(m[1]) ?? 3 : 3;
+	// "+1 em dois atributos", "+1 em um atributo", "+1 em outro atributo"
+	const m = /\+1 em (\w+) atributos?/.exec(desc);
+	const qtd = m ? (["um", "outro"].includes(m[1]) ? 1 : numeroPorExtenso(m[1]) ?? 3) : 3;
 	let deduzido = false;
 	if (!lista.length && m && desc !== DESCRICAO_PADRAO_DINAMICOS) {
 		const exceto = /exceto (\w+)/.exec(desc)?.[1] ?? "";
@@ -224,6 +225,10 @@ function regrasClasseSuplemento(doc, poderesSup, regrasBase, config) {
 	}
 	const habilidades = habilidadesNivel1(doc.name, poderesSup);
 	const porNome = (n) => poderesSup.find((p) => p.name === n);
+	// variante do arcanista com Caminho próprio (ex.: "Caminho do Arcanista: Necromante", com subtipo Arcanista
+	// no compêndio): é uma habilidade de 1º nível da variante
+	const caminho = `Caminho do Arcanista: ${doc.name}`;
+	if (porNome(caminho) && !habilidades.includes(caminho)) habilidades.unshift(caminho);
 	const magias = habilidades.find((n) => /^magias\b/i.test(n));
 	const devoto = habilidades.find((n) => /^devoto fiel/i.test(n));
 	const conjurador = magias ? conjuradorDoTexto(texto(porNome(magias)?.system?.description?.value)) : null;

@@ -1,40 +1,28 @@
 <div class="cf-duas">
 	<div class="cf-lista cf-lista-filtravel">
 		<input type="search" class="cf-filtro cf-filtro-lista" data-filtro="equipamento" placeholder="Buscar equipamento…" value="{{filtro}}" aria-label="Buscar equipamento pelo nome">
-		{{#each armas}}
+		{{#each escolhas}}
 		<section class="cf-grupo">
 		<h4>{{titulo}}</h4>
 		<div class="cf-cards">
-			{{#each cards}}
-			<button type="button" class="cf-card {{#if selecionado}}selecionado{{/if}} {{#if vendido}}vendido{{/if}} {{#if foco}}foco{{/if}}"
-				data-action="escolherEquip" data-campo="{{campo}}" data-valor="{{valor}}" data-nome="{{nome}}" data-busca="{{nome}} {{sub}}">
+			{{#with escolhido}}
+			<button type="button" class="cf-card selecionado {{#if vendido}}vendido{{/if}} {{#if foco}}foco{{/if}}"
+				data-action="focarEquip" data-nome="{{nome}}" data-busca="{{nome}} {{sub}}">
 				<img src="{{img}}" alt="">
 				<span class="cf-card-texto">
 					<span class="cf-card-nome">{{nome}}</span>
 					{{#if sub}}<span class="cf-card-sub">{{sub}}</span>{{/if}}
 				</span>
 			</button>
-			{{/each}}
+			{{/with}}
+			<button type="button" class="cf-card cf-vaga" data-action="abrirSlideout" data-campo="{{campo}}" data-lista="{{lista}}"
+				data-titulo="{{abrir.titulo}}" data-busca="{{titulo}}">
+				<span class="cf-sigla"><i class="fa-solid {{#if escolhido}}fa-pen{{else}}fa-plus{{/if}}"></i></span>
+				<span class="cf-card-texto"><span class="cf-card-nome">{{abrir.rotulo}}</span></span>
+			</button>
 		</div>
 		</section>
 		{{/each}}
-
-		<section class="cf-grupo">
-		<h4>Armadura</h4>
-		<div class="cf-cards">
-			{{#each armaduras}}
-			<button type="button" class="cf-card {{#if selecionado}}selecionado{{/if}} {{#if vendido}}vendido{{/if}} {{#if foco}}foco{{/if}}"
-				data-action="escolherEquip" data-campo="{{campo}}" data-valor="{{valor}}" data-nome="{{nome}}" data-busca="{{nome}} {{sub}}">
-				<img src="{{img}}" alt="">
-				<span class="cf-card-texto">
-					<span class="cf-card-nome">{{nome}}</span>
-					{{#if sub}}<span class="cf-card-sub">{{sub}}</span>{{/if}}
-				</span>
-			</button>
-			{{/each}}
-		</div>
-		</section>
-
 
 		{{#each itensClasse}}
 		<h4>{{titulo}}</h4>
@@ -112,9 +100,12 @@
 			{{#each info.stats}}<dt>{{rotulo}}</dt><dd>{{valor}}</dd>{{/each}}
 		</dl>
 		{{/if}}
+		{{#if info.removerArmadura}}
+		<button type="button" class="cf-escolher" data-action="removerArmadura"><i class="fa-solid fa-xmark"></i> Ficar sem armadura</button>
+		{{/if}}
 		{{#if info.descricao}}<div class="cf-descricao">{{{info.descricao}}}</div>{{/if}}
 		{{else}}
-		<p class="cf-vazio">Clique em um equipamento para ver os detalhes.</p>
+		<p class="cf-vazio">Use os botões de cada seção para escolher (ou trocar) a arma e a armadura. Clique em um equipamento para ver os detalhes.</p>
 		{{/if}}
 	</aside>
 </div>

@@ -40,7 +40,8 @@ export const passo = {
 export class Tela {
 	/**
 	 * Como a tela de magias: em cada seção, as perícias escolhidas viram cards (clique mostra os detalhes, com
-	 * o botão de remover) e cada vaga que falta é um card "Escolher perícia", que abre a lista no slideout.
+	 * o botão de remover) e um card só abre a lista no slideout, onde o jogador marca todas as perícias da
+	 * seção e confirma de uma vez.
 	 */
 	async ctxPericias() {
 		const e = this.estado;
@@ -55,21 +56,31 @@ export class Tela {
 		const repetidas = r.fixas.filter((k) => raciais.has(k)).map(rotuloPericia);
 
 		/**
-		 * Seção de escolha: escolhidas (cards com o campo, para remover) + vagas que abrem o slideout.
+		 * Seção de escolha: escolhidas (cards com o campo, para remover) + um card que abre o slideout com
+		 * as escolhidas e as que ainda podem ser escolhidas, para marcar todas de uma vez.
 		 * @param {string[]} escolhidas  as perícias já escolhidas no campo
 		 * @param {string[]} opcoes      as que ainda podem ser escolhidas (sem as escolhidas)
-		 * @param {number|null} qtd      vagas (null = sem limite: sempre uma vaga a mais)
+		 * @param {number|null} qtd      vagas (null = sem limite)
 		 */
 		const secao = ({ titulo, campo, escolhidas, opcoes: todasOpcoes, qtd, tituloSlideout, nota = null }) => {
 			const opcoes = todasOpcoes.filter((k) => !escolhidas.includes(k));
-			const vagas = qtd === null ? (opcoes.length ? 1 : 0) : Math.max(0, qtd - escolhidas.length);
+			const faltam = qtd === null ? null : Math.max(0, qtd - escolhidas.length);
+			const unica = qtd === 1;
+			const abrir = escolhidas.length + opcoes.length ? {
+				rotulo: faltam === null ? (escolhidas.length ? "Alterar perícias" : "Escolher perícias")
+					: faltam > 0 ? (unica ? "Escolher perícia" : `Escolher perícias (faltam ${faltam})`)
+					: (unica ? "Trocar perícia" : "Alterar perícias"),
+				pendente: !!faltam
+			} : null;
 			return {
 				titulo, campo, nota,
 				contagem: qtd === null ? `${escolhidas.length}` : `${escolhidas.length}/${qtd}`,
 				escolhidas: ordenarPericias(escolhidas).map((k) => card(k, { selecionado: true, campo })),
-				vagas: Array.from({ length: opcoes.length ? vagas : 0 }, () => ({})),
-				semOpcoes: vagas > 0 && !opcoes.length,
-				lista: `pericias:${opcoes.join("|")}`,
+				abrir,
+				faltam: faltam ?? 0,
+				semOpcoes: !!faltam && !opcoes.length,
+				// as escolhidas também ficam na lista, para desmarcar no próprio slideout
+				lista: `pericias:${ordenarPericias([...escolhidas, ...opcoes]).join("|")}`,
 				limite: qtd === null ? "" : qtd,
 				tituloSlideout
 			};
@@ -81,7 +92,7 @@ export class Tela {
 			secoes.push(secao({
 				titulo: "Perícias treinadas da classe", campo: "periciasFixasManuais", escolhidas: r.fixas,
 				opcoes: todas.filter((k) => !raciais.has(k) && !r.fixas.includes(k)), qtd: null,
-				tituloSlideout: "Perícia treinada pela classe",
+				tituloSlideout: "Perícias treinadas pela classe — marque todas",
 				nota: "Esta classe de suplemento não tem as perícias registradas. Indique as perícias que a classe treina automaticamente, conforme o livro; as escolhas da classe vêm em seguida."
 			}));
 		}
@@ -99,7 +110,7 @@ export class Tela {
 			titulo: `Perícias da classe`, campo: "periciasClasse", escolhidas: e.periciasClasse,
 			// sem as já treinadas e sem as escolhidas por Inteligência (a mesma perícia não vale duas vezes)
 			opcoes: ordenarPericias(expandirPericias(r.opcoes)).filter((k) => !jaClasse.has(k) && !e.periciasInt.includes(k)), qtd: r.numero,
-			tituloSlideout: "Escolha uma perícia da classe"
+			tituloSlideout: `Perícias da classe — marque ${r.numero}`
 		}));
 		const jaInt = this.periciasTreinadas({ ate: "int" });
 		const nInt = this.qtdPericiasInt;
@@ -107,7 +118,7 @@ export class Tela {
 		const int = secao({
 			titulo: "Perícias por Inteligência", campo: "periciasInt", escolhidas: e.periciasInt,
 			opcoes: todas.filter((k) => !jaInt.has(k)), qtd: nInt,
-			tituloSlideout: "Escolha uma perícia (qualquer uma)",
+			tituloSlideout: `Perícias por Inteligência — marque ${nInt} (qualquer uma)`,
 			nota: nInt ? `Inteligência ${sinal(this.atributoExibido("int"))}${daOrigem}: ${nInt} perícia(s), qualquer uma.` : "Sua Inteligência não concede perícias adicionais."
 		});
 		secoes.push(int);
@@ -116,7 +127,7 @@ export class Tela {
 			secoes.push(secao({
 				titulo: "Especialista", campo: esp.campo, escolhidas: esp.escolhidas,
 				opcoes: esp.treinadas.filter((k) => !esp.escolhidas.includes(k)), qtd: esp.qtd,
-				tituloSlideout: "Escolha uma perícia treinada (Especialista)",
+				tituloSlideout: `Especialista — marque ${esp.qtd} perícia(s) treinada(s)`,
 				nota: `Escolha ${esp.qtd} perícia(s) treinada(s): ao testá-las, você pode gastar 1 PM para dobrar o bônus de treinamento.`
 			}));
 		}

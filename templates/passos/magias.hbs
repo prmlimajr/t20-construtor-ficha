@@ -31,13 +31,13 @@
 				</span>
 			</button>
 			{{/each}}
-			{{#each vagas}}
+			{{#if abrir}}
 			<button type="button" class="cf-card cf-vaga" data-action="abrirSlideout" data-campo="magias" data-lista="magia"
-				data-titulo="Escolha uma magia de 1º círculo" data-limite="{{../qtd}}">
-				<span class="cf-sigla"><i class="fa-solid fa-plus"></i></span>
-				<span class="cf-card-texto"><span class="cf-card-nome">Escolher magia</span></span>
+				data-titulo="Magias de 1º círculo — marque {{qtd}}" data-limite="{{qtd}}">
+				<span class="cf-sigla"><i class="fa-solid {{#if abrir.pendente}}fa-plus{{else}}fa-pen{{/if}}"></i></span>
+				<span class="cf-card-texto"><span class="cf-card-nome">{{abrir.rotulo}}</span></span>
 			</button>
-			{{/each}}
+			{{/if}}
 		</div>
 		{{/if}}
 	</div>
@@ -81,7 +81,7 @@
 		{{> "modules/t20-construtor-ficha/templates/partes/aprimoramentos.hbs" infoMagia}}
 
 		{{else}}
-		<p class="cf-vazio">{{#if escolas}}Clique em uma escola para ver a descrição e escolhê-la. {{/if}}Use “Escolher magia” para abrir a lista de magias disponíveis.</p>
+		<p class="cf-vazio">{{#if escolas}}Clique em uma escola para ver a descrição e escolhê-la. {{/if}}Use “Escolher magias” para abrir a lista: marque todas as magias e confirme.</p>
 		{{/if}}
 	</aside>
 </div>

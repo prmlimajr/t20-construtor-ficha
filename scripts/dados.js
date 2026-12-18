@@ -367,6 +367,27 @@ const ditame = (nome, descricao, magias, extra = {}) => poderMistico(nome, descr
 	magiasPorNivel: magias.map(([magia, nivel]) => ({ nome: magia, nivel })), ...extra
 });
 
+const AFINIDADE_ELEMENTAL_TEXTO = "Você possui ligação com um tipo de elemento do mundo natural, entre água, fogo ou vegetação (escolha uma quando adquirir este presente). Seu atributo-chave para as magias a seguir é Carisma. Caso aprenda novamente qualquer uma delas, seu custo diminui em –1 PM.";
+
+/**
+ * Presente Afinidade Elemental do duende, para um elemento: substitui o poder do suplemento (que não
+ * concede as magias; o de vegetação tem um ")" a mais no nome), com as magias (Carisma), o redutor de
+ * –1 PM delas e o benefício do elemento no efeito.
+ */
+const afinidadeElemental = (elemento, img, texto, magias, changes) => ({
+	nome: `Afinidade Elemental (${elemento})`,
+	tipo: "racial", subtipo: "Duende", requerSuplemento: true, substituiSuplemento: true, img,
+	descricao: `<p>${AFINIDADE_ELEMENTAL_TEXTO}</p><p><strong>${elemento}.</strong> ${texto}</p>`,
+	magias, atributoMagias: "car",
+	efeitos: (icone) => [
+		...(changes.length ? [efeitoSomar(`Afinidade Elemental (${elemento})`, icone, changes)] : []),
+		{
+			name: `Afinidade Elemental (${elemento}): –1 PM`, img: "icons/svg/upgrade.svg", type: "base", transfer: true, disabled: true,
+			system: { changes: [], onuse: true, abilityUse: { description: "", automatic: false, aumenta: false, custo: -1, names: [...magias], types: ["spell"] } }
+		}
+	]
+});
+
 /**
  * Poderes que as regras usam mas o suplemento não traz: o construtor os define aqui, com
  * descrição e efeitos, no mesmo formato dos poderes do compêndio.
@@ -1614,6 +1635,24 @@ const PODERES_DO_CONSTRUTOR = [
 		img: "systems/tormenta20/icons/racas/dahllan.webp",
 		descricao: "<p>Quando sofre dano enquanto está em contato com terra ou pedra, você pode gastar 1 PM para reduzir esse dano em 5.</p>"
 	},
+	// Duende (Heróis de Arton): o presente Afinidade Elemental aparece uma vez na lista do Presente; ao
+	// escolhê-lo, o jogador escolhe o elemento (data/racas.json → "variantes"), e entra na ficha o poder
+	// do elemento, com as magias (atributo-chave Carisma), o redutor de –1 PM e o benefício do elemento
+	{
+		nome: "Afinidade Elemental",
+		tipo: "racial", subtipo: "Duende", requerSuplemento: true,
+		img: "icons/magic/nature/elemental-plant-humanoid.webp",
+		descricao: `<p>${AFINIDADE_ELEMENTAL_TEXTO}</p><ul><li><p><strong>Água.</strong> Natação igual ao deslocamento base; <em>Criar Elementos</em> (apenas água) e <em>Névoa</em>.</p></li><li><p><strong>Fogo.</strong> Redução de fogo 5; <em>Criar Elementos</em> (apenas fogo) e <em>Explosão de Chamas</em>.</p></li><li><p><strong>Vegetação.</strong> Atravessa terrenos difíceis naturais sem redução no deslocamento; <em>Armamento da Natureza</em> e <em>Controlar Plantas</em>.</p></li></ul>`
+	},
+	afinidadeElemental("Água", "icons/magic/water/wave-water-blue.webp",
+		"Você é ligado a lagos e rios. Provavelmente tem a pele e/ou os cabelos azulados. Você recebe deslocamento de natação igual ao seu deslocamento base e pode lançar as magias <em>Criar Elementos</em> (apenas água) e <em>Névoa</em>.",
+		["Criar Elementos", "Névoa"], [["system.attributes.movement.swim.base", "@attributes.movement.walk.base"]]),
+	afinidadeElemental("Fogo", "icons/magic/fire/flame-burning-campfire-orange.webp",
+		"Você é ligado a calor e chamas. Provavelmente tem a pele e/ou os cabelos avermelhados. Você recebe redução de fogo 5 e pode lançar as magias <em>Criar Elementos</em> (apenas fogo) e <em>Explosão de Chamas</em>.",
+		["Criar Elementos", "Explosão de Chamas"], [["system.tracos.resistencias.fogo.bonus", 5]]),
+	afinidadeElemental("Vegetação", "icons/magic/nature/leaf-glow-green.webp",
+		"Você é ligado a bosques e florestas. Provavelmente tem a pele e/ou os cabelos esverdeados. Você pode atravessar terrenos difíceis naturais sem sofrer redução em seu deslocamento e pode lançar as magias <em>Armamento da Natureza</em> e <em>Controlar Plantas</em>.",
+		["Armamento da Natureza", "Controlar Plantas"], []),
 	// Qareen ubaneri (variante de qareen, Dragão Brasil 233): Linhagem Kipane substitui Desejos; o ancestral
 	// escolhido (uma das seis opções) entra na ficha como um poder à parte, com o bônus de perícia no efeito
 	{
@@ -2194,6 +2233,8 @@ function verificarReferencias(d) {
 	const checarLista = (regra) => {
 		const lista = regra?.poder?.lista ?? "";
 		if (lista.startsWith("poderes:")) lista.slice(8).split("|").forEach(checarPoder);
+		// poder com uma segunda escolha (o elemento da Afinidade Elemental): cada opção é um poder
+		for (const v of regra?.poder?.variantes ?? []) v.opcoes.forEach((o) => checarPoder(o.valor));
 	};
 	for (const [nome, r] of [...Object.entries(d.regrasRacas), ...Object.entries(d.regrasPoderesClasse)]) {
 		// regras de suplemento só são conferidas com o suplemento carregado

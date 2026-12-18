@@ -17,6 +17,7 @@ export const INVALIDACOES = [
 		porque: "trocar de raça revoga tudo o que a raça anterior concedia",
 		aplicar(e) {
 			e.racaAtributos = [];
+			e.racaAtributosExtras = {};
 			e.racaAbertos = [];
 			e.racaEscolhas = {};
 			this.prepararEscolhasRaciais();

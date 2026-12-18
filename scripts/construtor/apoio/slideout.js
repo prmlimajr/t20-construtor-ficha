@@ -7,6 +7,9 @@ import { NOMES_ATRIBUTOS, expandirPericias } from "../../regras.js";
 import { circuloMagia, rotuloPericia, ordenarPericias } from "../comum.js";
 import { rotuloEscola, tipoMelhoria, LISTAS_PODERES_GERAIS } from "../tela.js";
 
+/** As duas listas têm os mesmos valores (em qualquer ordem). */
+const mesmaSelecao = (a, b) => JSON.stringify([...(a ?? [])].sort()) === JSON.stringify([...(b ?? [])].sort());
+
 /** Métodos de instância entram na janela (ConstrutorFicha); os estáticos são ações (this = janela). */
 export class Tela {
 	/**
@@ -208,10 +211,12 @@ export class Tela {
 		const so = this.slideout;
 		if (!so) return null;
 		if (so.tipo === "venda") return this.ctxSlideoutVenda();
-		const atual = foundry.utils.getProperty(this.estado, so.campo) ?? "";
+		// várias escolhas (perícias, magias…): o rascunho da seleção, só gravado ao confirmar
+		const atual = so.multiplo ? so.selecao : foundry.utils.getProperty(this.estado, so.campo) ?? "";
 		const ehLista = Array.isArray(atual);
 		let cards = this.opcoesSlideout(so.lista).map((c) => ({
 			...c,
+			marcavel: !!so.multiplo,
 			selecionado: ehLista ? atual.includes(c.valor) : c.valor === atual,
 			foco: c.valor === so.foco
 		}));
@@ -252,9 +257,17 @@ export class Tela {
 		const grupos = variasCategorias
 			? porCategoria.filter((g) => !so.categoria || g.titulo === so.categoria).map((g) => ({ titulo: g.titulo, cards: g.itens.map(semSub) }))
 			: null;
+		const limitado = Number.isFinite(so.limite);
+		const multiplo = so.multiplo ? {
+			qtd: so.selecao.length,
+			contagem: limitado ? `${so.selecao.length}/${so.limite}` : `${so.selecao.length}`,
+			completo: limitado && so.selecao.length >= so.limite,
+			mudou: !mesmaSelecao(so.selecao, foundry.utils.getProperty(this.estado, so.campo)),
+			escolhidos: so.selecao.map((v) => cards.find((c) => c.valor === v)?.nome ?? v).join(", ")
+		} : null;
 		return {
 			titulo: so.titulo, cards, grupos, categorias, info, animar, filtro: so.filtro, longa: cards.length > 8,
-			indisponiveis, mostrarIndisponiveis: !!so.mostrarIndisponiveis
+			indisponiveis, mostrarIndisponiveis: !!so.mostrarIndisponiveis, multiplo
 		};
 	}
 
@@ -262,10 +275,52 @@ export class Tela {
 		const { campo, lista, titulo } = target.dataset;
 		// sem limite (ou limite vazio): quantas quiser
 		const limite = target.dataset.limite ? Number(target.dataset.limite) : Infinity;
-		const atual = foundry.utils.getProperty(this.estado, campo) ?? "";
-		const foco = Array.isArray(atual) ? "" : atual;
-		this.slideout = { campo, lista, titulo, limite, foco, animar: true, filtro: "" };
+		const atual = foundry.utils.getProperty(this.estado, campo);
+		// campo de lista (perícias, magias, poderes de um benefício…): o slideout abre uma vez, o jogador
+		// marca as opções e confirma todas juntas (lista de magias raciais ainda vazia: começa vazia)
+		const multiplo = Array.isArray(atual) || (atual === undefined && lista.startsWith("magiaRacial:"));
+		const foco = multiplo ? "" : atual ?? "";
+		this.slideout = { campo, lista, titulo, limite, foco, animar: true, filtro: "", multiplo, selecao: multiplo ? [...(atual ?? [])] : null };
 		this.render();
+	}
+
+	/**
+	 * Várias escolhas: marca ou desmarca a opção no rascunho do slideout (e mostra os detalhes dela).
+	 * Nada é gravado até "Confirmar".
+	 */
+	static alternarSlideout(event, target) {
+		const so = this.slideout;
+		if (!so?.multiplo) return;
+		const valor = target.dataset.valor;
+		so.foco = valor;
+		const i = so.selecao.indexOf(valor);
+		if (i >= 0) so.selecao.splice(i, 1);
+		else {
+			const motivo = this.motivoBloqueioSlideout(valor);
+			if (motivo) {
+				ui.notifications.warn(motivo);
+				return this.render();
+			}
+			if (so.selecao.length >= so.limite) {
+				// limite 1: trocar é marcar a outra
+				if (so.limite === 1) so.selecao.splice(0, 1);
+				else {
+					ui.notifications.info(`Você já marcou ${so.limite}. Desmarque uma opção para trocar.`);
+					return this.render();
+				}
+			}
+			so.selecao.push(valor);
+		}
+		this.render();
+	}
+
+	/** Pré-requisito não atendido de um poder geral (a partir do passo Origem), ou null. */
+	motivoBloqueioSlideout(valor) {
+		const tipoLista = this.slideout.lista.split(":")[0];
+		if (!LISTAS_PODERES_GERAIS.has(tipoLista) || !this.listasFiltramPreRequisito) return null;
+		const ficha = this.fichaProvisoria({ semComplicacao: tipoLista === "poderGeralComplicacao", semIdade: tipoLista === "poderGeralIdade" });
+		const r = this.preRequisito(poder(this.dados, valor), ficha, { classe: tipoLista === "poderClasse" });
+		return r && !r.ok ? `Pré-requisito não atendido: ${r.falhas.join(", ")}.` : null;
 	}
 
 	/** Chip de tipo no topo do slideout de poderes: mostra só os poderes daquele tipo. */
@@ -286,8 +341,10 @@ export class Tela {
 		this.render();
 	}
 
+	/** Clique numa opção: mostra os detalhes (com várias escolhas, também marca ou desmarca). */
 	static focarSlideout(event, target) {
 		if (!this.slideout) return;
+		if (this.slideout.multiplo) return Tela.alternarSlideout.call(this, event, target);
 		this.slideout.foco = target.dataset.valor;
 		this.render();
 	}
@@ -295,14 +352,11 @@ export class Tela {
 	static confirmarSlideout(event, target) {
 		if (!this.slideout) return;
 		const { campo, limite } = this.slideout;
+		if (this.slideout.multiplo) return this.gravarSelecaoSlideout(target.dataset.valor);
 		const valor = target.dataset.valor ?? this.slideout.foco;
 		// a partir do passo Origem, poder geral com pré-requisito não atendido não pode ser escolhido
-		const tipoLista = this.slideout.lista.split(":")[0];
-		if (LISTAS_PODERES_GERAIS.has(tipoLista) && this.listasFiltramPreRequisito) {
-			const ficha = this.fichaProvisoria({ semComplicacao: tipoLista === "poderGeralComplicacao", semIdade: tipoLista === "poderGeralIdade" });
-			const r = this.preRequisito(poder(this.dados, valor), ficha, { classe: tipoLista === "poderClasse" });
-			if (r && !r.ok) return ui.notifications.warn(`Pré-requisito não atendido: ${r.falhas.join(", ")}.`);
-		}
+		const motivo = this.motivoBloqueioSlideout(valor);
+		if (motivo) return ui.notifications.warn(motivo);
 		let atual = foundry.utils.getProperty(this.estado, campo);
 		// lista de magias de uma escolha ainda sem nada escolhido: começa vazia
 		if (atual === undefined && this.slideout.lista.startsWith("magiaRacial:")) atual = [];
@@ -326,6 +380,37 @@ export class Tela {
 			return this.definirCampo(campo, [...atual, valor]);
 		}
 		this.slideout = null;
+		// arma ou armadura escolhida: o painel do passo mostra os detalhes dela
+		if (campo.startsWith("equip.")) this.focoEquip = valor;
 		this.definirCampo(campo, valor);
+	}
+
+	/**
+	 * Várias escolhas: grava no campo tudo o que está marcado e fecha. Com `valor` (botão de uma opção),
+	 * marca essa opção antes, se couber.
+	 */
+	gravarSelecaoSlideout(valor) {
+		const so = this.slideout;
+		if (valor && !so.selecao.includes(valor)) {
+			const motivo = this.motivoBloqueioSlideout(valor);
+			if (motivo) return ui.notifications.warn(motivo);
+			if (so.selecao.length >= so.limite) return ui.notifications.info(`Você já marcou ${so.limite}. Desmarque uma opção para trocar.`);
+			so.selecao.push(valor);
+		}
+		const { campo, selecao } = so;
+		this.slideout = null;
+		const ultimo = selecao.at(-1) ?? "";
+		// perícias e magias: o painel do passo mostra a última escolhida
+		if (so.lista.startsWith("pericias:") && ultimo) {
+			this.focoPericia = ultimo;
+			this.focoPericiaCampo = campo;
+		}
+		if (campo === "magias" && ultimo) {
+			this.focoMagia = ultimo;
+			this.focoEscola = "";
+		}
+		const atual = foundry.utils.getProperty(this.estado, campo) ?? [];
+		if (mesmaSelecao(atual, selecao)) return this.render();
+		return this.definirCampo(campo, [...selecao]);
 	}
 }

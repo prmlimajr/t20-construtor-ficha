@@ -39,6 +39,8 @@ function estadoInicial(actor) {
 		nome: actor.name,
 		raca: "",
 		racaAtributos: [],
+		// +1 extras da raça liberados por outra escolha dela (duende de Natureza Animal): { id: atributo }
+		racaAtributosExtras: {},
 		/** Raças abertas (regra opcional do sistema): atributo escolhido para cada modificador da raça, na ordem de modificadoresRaca(). */
 		racaAbertos: [],
 		/** Escolhas das habilidades raciais (data/racas.json), por id. Zeradas ao trocar de raça. */

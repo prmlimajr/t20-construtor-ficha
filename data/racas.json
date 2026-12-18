@@ -1,5 +1,5 @@
 {
-  "_comentario": "Escolhas das habilidades raciais (T20 Jogo do Ano, cap. 1). Chave = nome do poder racial no compêndio tormenta20.poderes. Tipos: 'opcao' (escolha única: resistência/imunidade), 'magias' (N magias de uma lista ou de um círculo), 'beneficio' (perícias treinadas ou com bônus; até 'poder.maximo' delas podem virar um poder). 'magiasFixas' = magias concedidas sem escolha. 'semOrigem' = a raça não escolhe origem. Suplementos de Arton: 'somenteSuplemento' limita a regra ao poder homônimo do suplemento; 'opcoesPericias'/'atributosPericias' restringem as perícias; 'periciasFixas'/'proficiencias' são concedidas sem escolha; a chave 'raca:<Nome>' guarda escolhas da raça que não pertencem a uma habilidade; listas de poder: 'poderGeral', 'grupo:<Grupo>', 'poderGeralOrigem', 'poderes:A|B|C'; 'opcao' com efeito 'pericia' aplica 'valor' na perícia escolhida. 'opcional': a escolha pode ficar vazia; 'substitui': habilidades da raça removidas quando a escolha é feita (ex.: suraggel variante); 'requerSuplemento': só com os Suplementos de Arton ligados. Conteúdo de Tormenta20 protegido por direitos autorais da Jambô Editora. Uso pessoal: não compartilhe nem redistribua.",
+  "_comentario": "Escolhas das habilidades raciais (T20 Jogo do Ano, cap. 1). Chave = nome do poder racial no compêndio tormenta20.poderes. Tipos: 'opcao' (escolha única: resistência/imunidade), 'magias' (N magias de uma lista ou de um círculo), 'beneficio' (perícias treinadas ou com bônus; até 'poder.maximo' delas podem virar um poder). 'magiasFixas' = magias concedidas sem escolha. 'semOrigem' = a raça não escolhe origem. Suplementos de Arton: 'somenteSuplemento' limita a regra ao poder homônimo do suplemento; 'opcoesPericias'/'atributosPericias' restringem as perícias; 'periciasFixas'/'proficiencias' são concedidas sem escolha; a chave 'raca:<Nome>' guarda escolhas da raça que não pertencem a uma habilidade; listas de poder: 'poderGeral', 'grupo:<Grupo>', 'poderGeralOrigem', 'poderes:A|B|C'; 'opcao' com efeito 'pericia' aplica 'valor' na perícia escolhida. 'opcional': a escolha pode ficar vazia; 'substitui': habilidades da raça removidas quando a escolha é feita (ex.: suraggel variante); 'requerSuplemento': só com os Suplementos de Arton ligados. Conteúdo de Tormenta20 protegido por direitos autorais da Jambô Editora. Uso pessoal: não compartilhe nem redistribua. 'atributosLivres' (na chave 'raca:<Nome>'): os +1 que a raça distribui ({lista, quantidade, titulo}), no lugar do que o sistema deduz do texto; um atributo com modificador fixo pode receber o +1 de novo (ex.: galokk, Força +1 e +1 em Força). 'atributosExtras': +1 em um atributo à escolha quando outra escolha da raça inclui um poder (ex.: duende de Natureza Animal), somável a um +1 dos atributos livres. 'poder.variantes' (benefício): um poder da lista que pede uma segunda escolha (o elemento da Afinidade Elemental do duende); entra na ficha o poder da opção escolhida.",
   "poderes": {
     "Fonte Elemental": {
       "id": "fonteElemental",
@@ -366,9 +366,29 @@
       "titulo": "Presentes feéricos",
       "quantidade": 3,
       "poder": {
-        "lista": "poderes:Afinidade Elemental (Água)|Afinidade Elemental (Fogo)|Afinidade Elemental (Vegetação))|Encantar Objetos|Enfeitiçar|Invisibilidade|Língua da Natureza|Maldição|Mais Lá do que Aqui|Metamorfose Animal|Sonhos Proféticos|Velocidade do Pensamento|Visão Feérica|Voo",
+        "lista": "poderes:Afinidade Elemental|Encantar Objetos|Enfeitiçar|Invisibilidade|Língua da Natureza|Maldição|Mais Lá do que Aqui|Metamorfose Animal|Sonhos Proféticos|Velocidade do Pensamento|Visão Feérica|Voo",
         "nome": "presente",
-        "maximo": 3
+        "maximo": 3,
+        "variantes": [
+          {
+            "poder": "Afinidade Elemental",
+            "titulo": "Afinidade Elemental: escolha o elemento",
+            "opcoes": [
+              {
+                "valor": "Afinidade Elemental (Água)",
+                "nome": "Água"
+              },
+              {
+                "valor": "Afinidade Elemental (Fogo)",
+                "nome": "Fogo"
+              },
+              {
+                "valor": "Afinidade Elemental (Vegetação)",
+                "nome": "Vegetação"
+              }
+            ]
+          }
+        ]
       }
     },
     "Arte da Guerra": {
@@ -428,6 +448,27 @@
             "nome": "tamanho",
             "maximo": 1
           }
+        }
+      ],
+      "atributosLivres": {
+        "lista": [
+          "for",
+          "des",
+          "con",
+          "int",
+          "sab",
+          "car"
+        ],
+        "quantidade": 2,
+        "titulo": "Dons: +1 em dois atributos diferentes"
+      },
+      "atributosExtras": [
+        {
+          "id": "naturezaAnimal",
+          "escolha": "naturezaDuende",
+          "poder": "Natureza Animal",
+          "titulo": "Natureza Animal: +1 em um atributo à sua escolha",
+          "nota": "Pode ser um dos atributos dos Dons (o duende animal pode somar +2 num mesmo atributo)."
         }
       ]
     },
@@ -500,6 +541,58 @@
         "lista": "poderes:Linhagem Kipane - Água|Linhagem Kipane - Ar|Linhagem Kipane - Fogo|Linhagem Kipane - Luz|Linhagem Kipane - Terra|Linhagem Kipane - Trevas",
         "nome": "ancestral",
         "maximo": 1
+      }
+    },
+    "raca:Galokk": {
+      "atributosLivres": {
+        "lista": [
+          "for",
+          "des",
+          "con",
+          "int",
+          "sab",
+          "car"
+        ],
+        "quantidade": 1,
+        "titulo": "+1 em um atributo (pode ser Força ou Constituição de novo)"
+      }
+    },
+    "raca:Meio-Elfo": {
+      "atributosLivres": {
+        "lista": [
+          "for",
+          "des",
+          "int",
+          "sab",
+          "car"
+        ],
+        "quantidade": 2,
+        "titulo": "+1 em dois atributos, exceto Constituição (pode ser Inteligência de novo)"
+      }
+    },
+    "raca:Vampiro": {
+      "atributosLivres": {
+        "lista": [
+          "for",
+          "des",
+          "int",
+          "sab",
+          "car"
+        ],
+        "quantidade": 2,
+        "titulo": "+1 em dois atributos diferentes, exceto Constituição (pode ser Carisma de novo)"
+      }
+    },
+    "raca:Meio-Orc": {
+      "atributosLivres": {
+        "lista": [
+          "des",
+          "con",
+          "int",
+          "sab"
+        ],
+        "quantidade": 1,
+        "titulo": "+1 em outro atributo (exceto Carisma)"
       }
     }
   }

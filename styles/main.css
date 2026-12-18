@@ -1267,3 +1267,9 @@
 	width: 100%;
 	margin-top: 4px;
 }
+
+/* Slideout com várias escolhas: marca de seleção no card e rodapé com "Confirmar" */
+.t20-construtor .cf-card .cf-marca { flex: none; margin-left: auto; font-size: 16px; color: var(--cf-texto-suave); }
+.t20-construtor .cf-card.selecionado .cf-marca { color: var(--cf-ouro); }
+.t20-construtor .cf-selecao-rodape { flex: none; }
+.t20-construtor .cf-selecao-rodape .cf-venda-total small { max-width: 520px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

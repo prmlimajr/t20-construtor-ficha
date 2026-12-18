@@ -345,15 +345,108 @@ export class ModeloConstrutor {
 		return { dados, total: VALKARIA_INICIAL + dados.reduce((s, d) => s + d.valor, 0) };
 	}
 
-	/** Modificador racial final (fixo + escolhas de +1). */
+	/**
+	 * Modificador racial final: fixo + escolhas de +1 + o +1 extra de uma escolha da raça (duende de
+	 * Natureza Animal) + os modificadores dos poderes raciais (ex.: Duende Grande, –1 em Destreza).
+	 */
 	racial(k) {
 		const r = this.raca;
 		if (!r) return 0;
+		const extras = this.atributosExtrasRaca().filter((x) => this.estado.racaAtributosExtras?.[x.id] === k).length + this.racialDePoderes(k);
 		if (this.racasAbertas) {
 			const mods = this.modificadoresRaca(r);
-			return (this.estado.racaAbertos ?? []).reduce((soma, atr, i) => soma + (atr === k ? mods[i] ?? 0 : 0), 0);
+			return (this.estado.racaAbertos ?? []).reduce((soma, atr, i) => soma + (atr === k ? mods[i] ?? 0 : 0), 0) + extras;
 		}
-		return (r.system.atributos?.[k] ?? 0) + (this.estado.racaAtributos.includes(k) ? 1 : 0);
+		return (r.system.atributos?.[k] ?? 0) + (this.estado.racaAtributos.includes(k) ? 1 : 0) + extras;
+	}
+
+	/**
+	 * Os +1 que a raça distribui: {lista, qtd, deduzido, titulo}. A regra de data/racas.json
+	 * ("atributosLivres" em "raca:<Nome>") vale no lugar do que o sistema deduz do texto da raça.
+	 */
+	atributosLivres(r = this.raca) {
+		const regra = r ? this.dados.regrasRacas[`raca:${r.name}`]?.atributosLivres : null;
+		if (regra) return { lista: [...regra.lista], qtd: regra.quantidade, deduzido: false, titulo: regra.titulo ?? "" };
+		return { ...atributosDinamicosRaca(r), titulo: "" };
+	}
+
+	/** +1 extras da raça liberados por outra escolha dela (duende de Natureza Animal): [{id, titulo, nota}]. */
+	atributosExtrasRaca() {
+		const r = this.raca;
+		if (!r) return [];
+		return (this.dados.regrasRacas[`raca:${r.name}`]?.atributosExtras ?? [])
+			.filter((x) => (this.estado.racaEscolhas?.[x.escolha]?.poderes ?? []).includes(x.poder));
+	}
+
+	/**
+	 * Atributo-chave que deveria somar nos PM e que nenhum poder de classe de 1º nível soma (efeito
+	 * "system.attributes.pm.atributos.<atr>"): {poder, atributo}, com o poder que recebe o efeito (o Caminho
+	 * do Arcanista, se houver, ou a habilidade Magias). null quando já está na ficha ou a classe não soma.
+	 */
+	atributoPmFaltando(poderesClasse) {
+		const conj = this.conjurador;
+		if (!conj?.atributo) return null;
+		const changes = (p) => [...(p.effects ?? [])].flatMap((ef) => ef.system?.changes ?? ef.changes ?? []);
+		if (poderesClasse.some((p) => changes(p).some((c) => String(c.key).startsWith("system.attributes.pm.atributos.")))) return null;
+		const magias = poderesClasse.find((p) => /^magias\b/i.test(p.name));
+		const texto = normalizar(String(magias?.system?.description?.value ?? "").replace(/<[^>]+>/g, " "));
+		if (!/soma\S* (o )?(bonus|valor|modificador)? ?(do|de seu|do seu)? ?atributo-chave (no|em|ao) (seu )?(total de )?(pontos de mana|pm)/.test(texto)) return null;
+		const alvo = poderesClasse.find((p) => /^caminho do arcanista/i.test(p.name)) ?? magias;
+		return alvo ? { poder: alvo, atributo: conj.atributo } : null;
+	}
+
+	/** Pendência do +1 extra da raça (duende de Natureza Animal), ou null. */
+	pendenciaAtributosExtras() {
+		const x = this.atributosExtrasRaca().find((x) => !ATRIBUTOS.includes(this.estado.racaAtributosExtras?.[x.id]));
+		return x ? `${x.titulo.split(":")[0]}: escolha o atributo que recebe +1.` : null;
+	}
+
+	/** Poderes raciais que vão para a ficha: as habilidades da raça e os poderes escolhidos nelas. */
+	poderesRaciaisNaFicha() {
+		const lista = this.poderesDaRaca();
+		const out = lista.filter((x) => !x.daRaca).map((x) => x.poder);
+		for (const { regra } of lista) {
+			if (regra?.tipo !== "beneficio") continue;
+			for (const n of this.poderesEscolhidos(regra)) {
+				const p = poder(this.dados, n);
+				if (p && !out.includes(p)) out.push(p);
+			}
+		}
+		return out;
+	}
+
+	/**
+	 * Modificador de atributo que os poderes raciais dão pelo efeito "system.atributos.<k>.racial"
+	 * (ex.: Duende Grande, –1 em Destreza; Duende Minúsculo, –1 em Força). Entra no valor racial da
+	 * ficha, e o efeito sai do poder ao aplicar (aplicar.js), para não contar duas vezes.
+	 */
+	racialDePoderes(k) {
+		const chave = `system.atributos.${k}.racial`;
+		let soma = 0;
+		for (const p of this.poderesRaciaisNaFicha()) {
+			for (const ef of p.effects ?? []) {
+				if (ef.disabled || ef.system?.onuse) continue;
+				for (const c of ef.system?.changes ?? ef.changes ?? []) {
+					const somar = c.mode === 2 || c.type === "add" || (c.mode === undefined && c.type === undefined);
+					if (c.key === chave && somar && Number.isFinite(Number(c.value))) soma += Number(c.value);
+				}
+			}
+		}
+		return soma;
+	}
+
+	/**
+	 * Poderes escolhidos num benefício, com as variantes resolvidas: "Afinidade Elemental" vira o poder do
+	 * elemento escolhido (sem o elemento, ainda não entra).
+	 */
+	poderesEscolhidos(regra) {
+		const v = this.escolhaRacial(regra);
+		const variantes = new Map((regra.poder?.variantes ?? []).map((x) => [x.poder, x]));
+		return v.poderes.flatMap((n) => {
+			if (!variantes.has(n)) return [n];
+			const escolhido = v.variantes?.[n];
+			return variantes.get(n).opcoes.some((o) => o.valor === escolhido) ? [escolhido] : [];
+		});
 	}
 
 	/**
@@ -375,7 +468,7 @@ export class ModeloConstrutor {
 	modificadoresRaca(r = this.raca) {
 		if (!r) return [];
 		const fixos = ATRIBUTOS.map((k) => Number(r.system.atributos?.[k] ?? 0)).filter((v) => v);
-		const din = atributosDinamicosRaca(r);
+		const din = this.atributosLivres(r);
 		const flex = din.lista.length ? Array(Math.min(din.qtd, din.lista.length)).fill(1) : [];
 		return [...fixos, ...flex].sort((a, b) => b - a);
 	}
@@ -479,7 +572,10 @@ export class ModeloConstrutor {
 				alquimicos: v?.alquimicos && typeof v.alquimicos === "object" ? v.alquimicos : {}
 			};
 		}
-		return { pericias: v?.pericias ?? [], poderes: v?.poderes ?? [] };
+		const out = { pericias: v?.pericias ?? [], poderes: v?.poderes ?? [] };
+		// poder da lista com uma segunda escolha (elemento da Afinidade Elemental): { poder: opção }
+		if (regra.poder?.variantes) out.variantes = v?.variantes && typeof v.variantes === "object" ? v.variantes : {};
+		return out;
 	}
 
 	/**
@@ -490,7 +586,7 @@ export class ModeloConstrutor {
 		const e = this.estado;
 		const d = this.dados;
 		const existe = (lista, uuid) => !uuid || lista.some((x) => x.uuid === uuid);
-		if (!existe(d.racas, e.raca)) Object.assign(e, { raca: "", racaAtributos: [], racaEscolhas: {} });
+		if (!existe(d.racas, e.raca)) Object.assign(e, { raca: "", racaAtributos: [], racaAtributosExtras: {}, racaEscolhas: {} });
 		if (!existe(d.classes, e.classe)) {
 			Object.assign(e, {
 				classe: "", escolhasClasse: {}, classePoderEscolhas: {}, magiasEscolas: [], magias: [],
@@ -579,6 +675,8 @@ export class ModeloConstrutor {
 				const n = v.pericias.length + v.poderes.length;
 				if (regra.opcional && n === 0) continue;
 				if (n !== regra.quantidade) return `${p.name}: faça ${regra.quantidade} escolha(s) (${n}/${regra.quantidade}).`;
+				const semVariante = (regra.poder?.variantes ?? []).find((x) => v.poderes.includes(x.poder) && !x.opcoes.some((o) => o.valor === v.variantes[x.poder]));
+				if (semVariante) return `${p.name}: ${semVariante.titulo.replace(/^.*?:\s*/, "")} da ${semVariante.poder}.`;
 			}
 			if (regra.tipo === "especialista") {
 				const n = Math.min(this.qtdEspecialista, this.periciasTreinadas().size);
@@ -1248,6 +1346,10 @@ export class ModeloConstrutor {
 		(r.habilidades ?? []).forEach(addClasse);
 		for (const esc of this.escolhasAtivas()) if (e.escolhasClasse[esc.id]) addClasse(e.escolhasClasse[esc.id]);
 		daClasse.poderes.forEach((p) => addClasse(p.name));
+		// conjurador cuja "Magias" manda somar o atributo-chave nos PM, mas sem nenhum poder de 1º nível que
+		// faça isso na ficha (ex.: Necromante do suplemento: o Caminho do Arcanista dele não tem o efeito)
+		const pmAtributo = this.atributoPmFaltando(poderesClasse);
+		if (pmAtributo) ajustesRaciais[pmAtributo.poder.uuid] = { ...(ajustesRaciais[pmAtributo.poder.uuid] ?? {}), pmAtributo: pmAtributo.atributo };
 
 		// Complicação (regra opcional): a própria complicação e o poder geral que ela concede, prefixo "C"
 		const poderesComplicacao = [];
@@ -1419,7 +1521,8 @@ export class ModeloConstrutor {
 				}
 				case "beneficio": {
 					if (regra.pericia === "bonus" && v.pericias.length) ajuste({ bonusPericias: v.pericias, bonus: regra.bonus });
-					for (const n of v.poderes) {
+					const escolhidos = this.poderesEscolhidos(regra);
+					for (const n of escolhidos) {
 						const extra = poder(this.dados, n);
 						if (!extra) continue;
 						out.poderes.push(extra);
@@ -1430,7 +1533,7 @@ export class ModeloConstrutor {
 						}
 					}
 					const sufixo = regra.pericia === "bonus" ? ` +${regra.bonus}` : "";
-					resumo = [...v.pericias.map((k) => `${rotuloPericia(k)}${sufixo}`), ...v.poderes].join(", ");
+					resumo = [...v.pericias.map((k) => `${rotuloPericia(k)}${sufixo}`), ...escolhidos].join(", ");
 					break;
 				}
 				case "especialista": {

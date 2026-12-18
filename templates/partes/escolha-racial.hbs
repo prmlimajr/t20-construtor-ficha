@@ -51,5 +51,14 @@
 			<i class="fa-solid fa-plus"></i> {{nomePoder}}</button>
 		{{/if}}
 	</div>
+	{{#each variantes}}
+	<p class="cf-subtitulo">{{#if pendente}}<i class="fa-solid fa-circle-exclamation"></i>{{else}}<i class="fa-solid fa-circle-check"></i>{{/if}} {{titulo}}</p>
+	<div class="cf-chips">
+		{{#each opcoes}}
+		<button type="button" class="cf-chip {{#if selecionado}}selecionado{{/if}}" data-action="definir"
+			data-campo="{{../campo}}" data-valor="{{valor}}">{{nome}}</button>
+		{{/each}}
+	</div>
+	{{/each}}
 	{{/if}}
 </div>

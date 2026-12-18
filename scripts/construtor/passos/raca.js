@@ -3,7 +3,6 @@
  */
 import { fonteDe } from "../../dados.js";
 import { ATRIBUTOS, NOMES_ATRIBUTOS, sinal } from "../../regras.js";
-import { atributosDinamicosRaca } from "../../suplementos.js";
 
 export const passo = {
 	id: "raca",
@@ -22,13 +21,14 @@ export const passo = {
 			const mods = this.modificadoresRaca(r);
 			const feitos = mods.filter((_, i) => e.racaAbertos?.[i]).length;
 			if (feitos < mods.length) return `Distribua os modificadores da raça (${feitos}/${mods.length}).`;
-			return this.pendenciaEscolhas(this.escolhasRaciais());
+			return this.pendenciaEscolhas(this.escolhasRaciais()) ?? this.pendenciaAtributosExtras();
 		}
-		const din = atributosDinamicosRaca(r);
-		if (din.lista.length && e.racaAtributos.length !== Math.min(din.qtd, din.lista.length)) {
-			return `Escolha ${Math.min(din.qtd, din.lista.length)} atributos para receber +1.`;
+		const din = this.atributosLivres(r);
+		const qtd = Math.min(din.qtd, din.lista.length);
+		if (din.lista.length && e.racaAtributos.length !== qtd) {
+			return qtd === 1 ? "Escolha o atributo que recebe +1." : `Escolha ${qtd} atributos para receber +1.`;
 		}
-		return this.pendenciaEscolhas(this.escolhasRaciais());
+		return this.pendenciaEscolhas(this.escolhasRaciais()) ?? this.pendenciaAtributosExtras();
 	},
 
 	/** Dados do template do passo. this = janela (ConstrutorFicha). */
@@ -46,8 +46,9 @@ export class Tela {
 		}
 		const partes = ATRIBUTOS.filter((k) => r.system.atributos?.[k])
 			.map((k) => `${NOMES_ATRIBUTOS[k]} ${sinal(r.system.atributos[k])}`);
-		const din = atributosDinamicosRaca(r);
-		if (din.lista.length) {
+		const din = this.atributosLivres(r);
+		if (din.titulo) partes.unshift(din.titulo.replace(/^[^:]*:\s*/, ""));
+		else if (din.lista.length) {
 			const excluidos = ATRIBUTOS.filter((k) => !din.lista.includes(k)).map((k) => NOMES_ATRIBUTOS[k]);
 			const qtd = { 1: "um", 2: "dois", 3: "três", 4: "quatro" }[din.qtd] ?? din.qtd;
 			partes.unshift(`+1 em ${qtd} atributos${excluidos.length ? ` (exceto ${excluidos.join(", ")})` : ""}`);
@@ -93,7 +94,8 @@ export class Tela {
 				}
 				poderes.push(info);
 			}
-			const din = atributosDinamicosRaca(r);
+			const din = this.atributosLivres(r);
+			const extras = this.racasAbertas ? [] : this.atributosExtrasRaca();
 			info = {
 				nome: r.name, img: r.img, fonte: fonteDe(this.dados, r),
 				doSuplemento: !!this.dados.fonteSuplemento?.has(r.uuid),
@@ -108,6 +110,13 @@ export class Tela {
 					}))
 					: null,
 				qtdDinamicos: Math.min(din.qtd, din.lista.length),
+				tituloDinamicos: din.titulo || (Math.min(din.qtd, din.lista.length) === 1 ? "Escolha o atributo que recebe +1" : `Escolha ${Math.min(din.qtd, din.lista.length)} atributos para receber +1`),
+				// +1 extra (duende de Natureza Animal): pode cair num atributo que já recebeu o +1 dos Dons
+				extras: extras.map((x) => ({
+					titulo: x.titulo, nota: x.nota ?? "", campo: `racaAtributosExtras.${x.id}`,
+					pendente: !e.racaAtributosExtras?.[x.id],
+					atributos: ATRIBUTOS.map((k) => ({ chave: k, nome: NOMES_ATRIBUTOS[k], selecionado: e.racaAtributosExtras?.[x.id] === k }))
+				})),
 				dinamicosDeduzidos: din.deduzido,
 				semOrigem: this.racaSemOrigem
 			};

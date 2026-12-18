@@ -54,6 +54,12 @@ export class Tela {
 			contagem: `${total}/${regra.quantidade}`,
 			pericias: v.pericias.map((k) => ({ valor: k, nome: `${rotuloPericia(k)}${sufixo}` })),
 			poderes: v.poderes.map((n) => ({ valor: n, nome: n })),
+			// poder escolhido que pede uma segunda escolha (elemento da Afinidade Elemental do duende)
+			variantes: (regra.poder?.variantes ?? []).filter((x) => v.poderes.includes(x.poder)).map((x) => ({
+				titulo: x.titulo, campo: `${campo}.variantes.${x.poder}`,
+				pendente: !x.opcoes.some((o) => o.valor === v.variantes[x.poder]),
+				opcoes: x.opcoes.map((o) => ({ ...o, selecionado: o.valor === v.variantes[x.poder] }))
+			})),
 			campoPericias: `${campo}.pericias`,
 			campoPoderes: `${campo}.poderes`,
 			listaPericia: `periciaRacial:${regra.fonte}.${regra.id}`,

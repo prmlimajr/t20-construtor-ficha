@@ -90,7 +90,11 @@ export class Tela {
 			escolasEscolhidas: e.magiasEscolas.length,
 			precisaEscolas,
 			escolhidas,
-			vagas: Array.from({ length: precisaEscolas ? 0 : vagas }, (_, i) => i),
+			// um card só abre o slideout, onde o jogador marca todas as magias e confirma de uma vez
+			abrir: precisaEscolas || c.todas ? null : {
+				rotulo: vagas > 0 ? `Escolher magias (faltam ${vagas})` : "Alterar magias",
+				pendente: vagas > 0
+			},
 			qtd: c.todas ? escolhidas.length : c.quantidade,
 			qtdEscolhidas: escolhidas.length,
 			todas: !!c.todas,

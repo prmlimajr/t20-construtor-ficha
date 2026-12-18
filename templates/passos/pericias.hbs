@@ -46,13 +46,13 @@
 				</span>
 			</button>
 			{{/each}}
-			{{#each vagas}}
-			<button type="button" class="cf-card cf-vaga" data-action="abrirSlideout" data-campo="{{../campo}}" data-lista="{{../lista}}"
-				data-titulo="{{../tituloSlideout}}" data-limite="{{../limite}}">
-				<span class="cf-sigla"><i class="fa-solid fa-plus"></i></span>
-				<span class="cf-card-texto"><span class="cf-card-nome">Escolher perícia</span></span>
+			{{#if abrir}}
+			<button type="button" class="cf-card cf-vaga" data-action="abrirSlideout" data-campo="{{campo}}" data-lista="{{lista}}"
+				data-titulo="{{tituloSlideout}}" data-limite="{{limite}}">
+				<span class="cf-sigla"><i class="fa-solid {{#if abrir.pendente}}fa-plus{{else}}fa-pen{{/if}}"></i></span>
+				<span class="cf-card-texto"><span class="cf-card-nome">{{abrir.rotulo}}</span></span>
 			</button>
-			{{/each}}
+			{{/if}}
 		</div>
 		{{#if semOpcoes}}<p class="cf-nota"><i class="fa-solid fa-triangle-exclamation"></i> Não há mais perícias para escolher aqui: todas as opções já são treinadas.</p>{{/if}}
 		{{/each}}
@@ -74,7 +74,7 @@
 		</dl>
 		{{#if info.descricao}}<div class="cf-descricao">{{{info.descricao}}}</div>{{/if}}
 		{{else}}
-		<p class="cf-vazio">Use “Escolher perícia” para abrir a lista das perícias disponíveis. Clique numa perícia para ver os detalhes.</p>
+		<p class="cf-vazio">Use “Escolher perícias” para abrir a lista: marque todas as perícias da seção e confirme. Clique numa perícia escolhida para ver os detalhes.</p>
 		{{/if}}
 	</aside>
 </div>

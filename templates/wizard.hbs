@@ -124,6 +124,7 @@
 									<span class="cf-card-nome">{{nome}}</span>
 									{{#if sub}}<span class="cf-card-sub">{{sub}}</span>{{/if}}
 								</span>
+								{{#if marcavel}}<i class="cf-marca fa-{{#if selecionado}}solid fa-square-check{{else}}regular fa-square{{/if}}"></i>{{/if}}
 							</button>
 							{{/each}}
 						</div>
@@ -140,6 +141,7 @@
 							<span class="cf-card-nome">{{nome}}</span>
 							{{#if sub}}<span class="cf-card-sub">{{sub}}</span>{{/if}}
 						</span>
+						{{#if marcavel}}<i class="cf-marca fa-{{#if selecionado}}solid fa-square-check{{else}}regular fa-square{{/if}}"></i>{{/if}}
 					</button>
 					{{/each}}
 				</div>
@@ -147,9 +149,15 @@
 				<aside class="cf-info">
 					{{#with slideout.info}}
 					<h3>{{#if img}}<img src="{{img}}" alt="">{{/if}} {{nome}}</h3>
+					{{#if ../slideout.multiplo}}
+					<button type="button" class="{{#unless jaEscolhido}}cf-primario{{/unless}} cf-escolher" data-action="alternarSlideout" data-valor="{{valor}}" {{#if bloqueado}}{{#unless jaEscolhido}}disabled title="Pré-requisito não atendido"{{/unless}}{{/if}}>
+						{{#if jaEscolhido}}<i class="fa-solid fa-xmark"></i> Desmarcar{{else}}<i class="fa-solid fa-check"></i> Marcar{{/if}} {{nome}}
+					</button>
+					{{else}}
 					<button type="button" class="cf-primario cf-escolher" data-action="confirmarSlideout" data-valor="{{valor}}" {{#if bloqueado}}disabled title="Pré-requisito não atendido"{{/if}}>
 						<i class="fa-solid fa-check"></i> {{#if rotuloEscolher}}{{rotuloEscolher}}{{else}}{{#if jaEscolhido}}Manter{{else}}Escolher{{/if}}{{/if}} {{nome}}
 					</button>
+					{{/if}}
 					{{#if stats.length}}
 					<dl class="cf-dados">{{#each stats}}<dt>{{rotulo}}</dt><dd>{{valor}}</dd>{{/each}}</dl>
 					{{/if}}
@@ -157,10 +165,22 @@
 					{{#if descricao}}<div class="cf-descricao">{{{descricao}}}</div>{{/if}}
 					{{> "modules/t20-construtor-ficha/templates/partes/aprimoramentos.hbs" this}}
 					{{else}}
-					<p class="cf-vazio">Clique em uma opção para ver os detalhes.</p>
+					<p class="cf-vazio">{{#if slideout.multiplo}}Clique nas opções para marcá-las (e ver os detalhes); depois confirme.{{else}}Clique em uma opção para ver os detalhes.{{/if}}</p>
 					{{/with}}
 				</aside>
 			</div>
+			{{#with slideout.multiplo}}
+			<footer class="cf-venda-rodape cf-selecao-rodape">
+				<button type="button" class="cf-link" data-action="fecharSlideout">Cancelar</button>
+				<div class="cf-venda-total">
+					<span>Marcadas: <strong>{{contagem}}</strong></span>
+					{{#if escolhidos}}<small>{{escolhidos}}</small>{{/if}}
+				</div>
+				<button type="button" class="cf-primario" data-action="confirmarSlideout" {{#unless mudou}}disabled{{/unless}}>
+					<i class="fa-solid fa-check"></i> Confirmar
+				</button>
+			</footer>
+			{{/with}}
 			{{/if}}
 		</div>
 		{{/if}}

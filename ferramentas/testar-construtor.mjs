@@ -925,29 +925,54 @@ if (sup) {
 		return w;
 	};
 
-	// 1. perícias como magias: escolhidas em cards (com remover no painel) e vagas que abrem o slideout
+	// 1. perícias como magias: escolhidas em cards (com remover no painel) e um card só que abre o slideout,
+	// onde o jogador marca todas as perícias da seção e confirma de uma vez
 	{
 		const w = await novo(c.estado(dados));
 		w.estado.periciasClasse = [];
 		let ctx = await w.ctxPericias();
 		const classe = ctx.secoes.find((x) => x.campo === "periciasClasse");
-		conferir(classe && classe.escolhidas.length === 0 && classe.vagas.length === w.regrasClasse.numero && classe.lista.startsWith("pericias:"),
-			`perícias: a seção da classe deveria ter ${w.regrasClasse.numero} vagas e a lista do slideout (${JSON.stringify(classe && { v: classe.vagas.length, l: classe.lista.slice(0, 40) })})`);
-		const k = classe.lista.slice(9).split("|")[0];
+		const n = w.regrasClasse.numero;
+		conferir(classe && classe.escolhidas.length === 0 && classe.abrir?.pendente && classe.faltam === n && classe.lista.startsWith("pericias:"),
+			`perícias: a seção da classe deveria pedir ${n} perícias num card só, com a lista do slideout (${JSON.stringify(classe && { a: classe.abrir, f: classe.faltam, l: classe.lista.slice(0, 40) })})`);
+		const opcoes = classe.lista.slice(9).split("|");
 		A.abrirSlideout.call(w, null, { dataset: { campo: "periciasClasse", lista: classe.lista, titulo: "x", limite: String(classe.limite) } });
-		A.confirmarSlideout.call(w, null, { dataset: { valor: k } });
+		conferir(w.slideout?.multiplo && w.slideout.selecao.length === 0, "perícias: o slideout da classe abre no modo de várias escolhas");
+		// marca todas as perícias da classe (uma a mais é recusada), nada é gravado antes de confirmar
+		for (const k of opcoes.slice(0, n + 1)) A.focarSlideout.call(w, null, { dataset: { valor: k } });
+		let so = await w.ctxSlideout();
+		conferir(w.slideout.selecao.length === n && so.multiplo.contagem === `${n}/${n}` && so.cards.filter((x) => x.selecionado).length === n && w.estado.periciasClasse.length === 0,
+			`perícias: no slideout, marcar ${n} (a ${n + 1}ª é recusada) sem gravar antes de confirmar (${so.multiplo?.contagem})`);
+		A.focarSlideout.call(w, null, { dataset: { valor: opcoes[0] } });
+		conferir(w.slideout.selecao.length === n - 1 && !w.slideout.selecao.includes(opcoes[0]), "perícias: clicar de novo desmarca");
+		A.focarSlideout.call(w, null, { dataset: { valor: opcoes[0] } });
+		A.confirmarSlideout.call(w, null, { dataset: {} });
 		ctx = await w.ctxPericias();
 		const depois = ctx.secoes.find((x) => x.campo === "periciasClasse");
-		conferir(w.estado.periciasClasse.includes(k) && depois.escolhidas.some((x) => x.chave === k) && depois.vagas.length === w.regrasClasse.numero - 1 && !depois.lista.includes(k),
-			"perícias: escolher pelo slideout põe a perícia nos cards e tira uma vaga (e ela some da lista)");
-		conferir(ctx.info?.chave === k && ctx.info.campo === "periciasClasse", "perícias: a escolhida fica no painel, com o botão de remover");
+		conferir(!w.slideout && w.estado.periciasClasse.length === n && opcoes.slice(0, n).every((k) => w.estado.periciasClasse.includes(k)) && depois.escolhidas.length === n && !depois.abrir.pendente && depois.faltam === 0,
+			`perícias: confirmar grava as ${n} perícias de uma vez e a seção fica completa (${JSON.stringify(w.estado.periciasClasse)})`);
+		// reabrir mostra as escolhidas marcadas (para trocar); cancelar não muda nada
+		A.abrirSlideout.call(w, null, { dataset: { campo: "periciasClasse", lista: depois.lista, titulo: "x", limite: String(depois.limite) } });
+		so = await w.ctxSlideout();
+		conferir(so.cards.filter((x) => x.selecionado).length === n && !so.multiplo.mudou, "perícias: reabrir o slideout traz as escolhidas marcadas");
+		A.focarSlideout.call(w, null, { dataset: { valor: opcoes[1] } });
+		A.fecharSlideout.call(w);
+		conferir(w.estado.periciasClasse.length === n, "perícias: fechar sem confirmar descarta as marcações");
+		const k = opcoes[0];
+		A.focarPericia.call(w, null, { dataset: { valor: k, campo: "periciasClasse" } });
+		ctx = await w.ctxPericias();
+		conferir(ctx.info?.chave === k && ctx.info.campo === "periciasClasse", "perícias: a escolhida mostra o painel, com o botão de remover");
 		A.removerPericia.call(w, null, { dataset: { campo: "periciasClasse", valor: k } });
 		conferir(!w.estado.periciasClasse.includes(k), "perícias: remover pelo painel tira a perícia");
 		// grupo "escolha uma" (campo de texto): o slideout substitui e o remover limpa
 		const ou = (await w.ctxPericias()).secoes.find((x) => x.campo === "periciasOu.0");
 		if (ou) {
 			A.removerPericia.call(w, null, { dataset: { campo: "periciasOu.0", valor: w.estado.periciasOu[0] } });
-			conferir(w.estado.periciasOu[0] === "" && (await w.ctxPericias()).secoes.find((x) => x.campo === "periciasOu.0").vagas.length === 1, "perícias: remover a do grupo deixa a vaga do grupo");
+			const vazio = (await w.ctxPericias()).secoes.find((x) => x.campo === "periciasOu.0");
+			conferir(w.estado.periciasOu[0] === "" && vazio.abrir?.pendente && vazio.faltam === 1, "perícias: remover a do grupo deixa o grupo pendente");
+			A.abrirSlideout.call(w, null, { dataset: { campo: "periciasOu.0", lista: vazio.lista, titulo: "x", limite: "1" } });
+			conferir(!w.slideout.multiplo, "perícias: o grupo \"escolha uma\" continua com escolha única");
+			A.fecharSlideout.call(w);
 		}
 		// a mesma perícia não pode ser da classe e por Inteligência (nem do grupo "escolha uma")
 		{
@@ -970,7 +995,7 @@ if (sup) {
 			w2.definirCampo("nome", "outro");
 			conferir(w2.estado.periciasClasse.includes(comum) && !w2.estado.periciasInt.includes(comum), "perícias: repetida na classe e por Inteligência, sai a de Inteligência");
 		}
-		console.log("  ✓ perícias: cards das escolhidas, vagas com slideout, remover no painel");
+		console.log("  ✓ perícias: cards das escolhidas, um slideout por seção com várias escolhas, remover no painel");
 	}
 
 	// 2. slideout de poderes gerais: os tipos no topo filtram a lista
@@ -1608,6 +1633,176 @@ if (sup) {
 	ctx = await wiz._prepareContext();
 	conferir(ctx.passos.filter((p) => p.problema).map((p) => p.id).join() === "revisao", "Revisão: sem nome, a própria Revisão fica marcada");
 	console.log("  ✓ Revisão: os passos que impedem a criação ficam marcados na barra lateral, com o motivo");
+}
+
+/* ---------- Raças do suplemento: atributos livres, duende (Natureza Animal, tamanho, Afinidade Elemental) ---------- */
+if (sup) {
+	console.log("\nRaças do suplemento (atributos e duende):");
+	const dados = await dadosCom({ suplementos: true, supRacas: true, supClasses: true });
+	const A = ConstrutorFicha.DEFAULT_OPTIONS.actions;
+	const novo = async (raca) => {
+		const w = new ConstrutorFicha(ator(`Raça ${raca}`));
+		await w._prepareContext();
+		w.render = () => {};
+		w.definirCampo("raca", porNome(dados.racas, raca, "raça").uuid);
+		return w;
+	};
+	const marcar = (w, lista, limite) => lista.forEach((k) => A.alternar.call(w, null, { dataset: { campo: "racaAtributos", valor: k, limite: String(limite) } }));
+	const gravar = async (w) => {
+		const criados = [];
+		const atualizado = {};
+		const a = {
+			...ator(w.actor.name), system: { detalhes: {}, attributes: {} },
+			update: async (u) => Object.assign(atualizado, u), setFlag: async () => {}, unsetFlag: async () => {},
+			createEmbeddedDocuments: async (tipo, lista) => { criados.push(...lista); return lista.map((d) => ({ ...d, update: async () => {} })); }
+		};
+		if (!w.estado.classe) w.estado.classe = porNome(dados.classes, "Guerreiro", "classe").uuid;
+		await aplicarNaFicha(a, w.plano(), dados);
+		return { criados, atualizado };
+	};
+
+	// Galokk: For +1, Con +1 e +1 em um atributo qualquer (inclusive Força ou Constituição)
+	{
+		const w = await novo("Galokk");
+		conferir(w.atributosLivres().qtd === 1 && w.atributosLivres().lista.length === 6, `Galokk: +1 em um atributo qualquer (${JSON.stringify(w.atributosLivres())})`);
+		marcar(w, ["for", "con"], 1);
+		conferir(w.estado.racaAtributos.join() === "con" && w.racial("con") === 2 && w.racial("for") === 1, `Galokk: o +1 vai para um atributo só, e pode repetir Constituição (For ${w.racial("for")}, Con ${w.racial("con")})`);
+		conferir(!/atributo/.test(w.pendencia({ id: "raca" }) ?? ""), "Galokk: com o atributo escolhido, a raça não pede mais atributos");
+	}
+	// Meio-elfo: Int +1 e +1 em dois atributos (Inteligência de novo, nunca Constituição)
+	{
+		const w = await novo("Meio-Elfo");
+		const d = w.atributosLivres();
+		conferir(d.qtd === 2 && d.lista.includes("int") && !d.lista.includes("con"), `Meio-elfo: dois +1, Inteligência pode, Constituição não (${JSON.stringify(d)})`);
+		marcar(w, ["int", "sab"], 2);
+		conferir(w.racial("int") === 2 && w.racial("sab") === 1, `Meio-elfo: Inteligência +2 (${w.racial("int")})`);
+	}
+	// Vampiro: pode escolher Carisma de novo com os +1
+	{
+		const w = await novo("Vampiro");
+		conferir(w.atributosLivres().lista.includes("car") && w.atributosLivres().qtd === 2, "Vampiro: Carisma entre os +1");
+		marcar(w, ["car", "des"], 2);
+		conferir(w.racial("car") === 2 && w.racial("con") === -1, `Vampiro: Carisma +2, Constituição –1 (${w.racial("car")}, ${w.racial("con")})`);
+	}
+	// Duende: Dons (+1 em dois diferentes), Natureza Animal (+1 a mais, pode somar), Duende Grande (–1 Des)
+	{
+		const w = await novo("Duende");
+		marcar(w, ["for", "des"], 2);
+		w.definirCampo("racaEscolhas.tabu", w.dados.regrasRacas["Tabu"].opcoes[0].valor);
+		w.definirCampo("racaEscolhas.naturezaDuende.poderes", ["Natureza Animal"]);
+		w.definirCampo("racaEscolhas.tamanhoDuende.poderes", ["Duende Grande"]);
+		w.definirCampo("racaEscolhas.presenteDuende.poderes", ["Afinidade Elemental", "Voo", "Invisibilidade"]);
+		conferir(/Natureza Animal: escolha o atributo/.test(w.pendenciaAtributosExtras() ?? ""), `Duende animal: pede o atributo da natureza (${w.pendenciaAtributosExtras()})`);
+		let ctx = await w.ctxRaca();
+		conferir(ctx.info.extras.length === 1 && ctx.info.extras[0].atributos.length === 6 && ctx.info.extras[0].pendente, "Duende animal: a tela mostra os seis atributos para o +1 da natureza");
+		w.definirCampo("racaAtributosExtras.naturezaAnimal", "for");
+		conferir(w.racial("for") === 2, `Duende animal: o +1 da natureza soma com o dos Dons (For ${w.racial("for")})`);
+		conferir(w.racial("des") === 0, `Duende Grande: –1 em Destreza (Des ${w.racial("des")}, com o +1 dos Dons)`);
+		// Afinidade Elemental: aparece uma vez no Presente; ao escolher, pede o elemento
+		const lista = w.opcoesSlideout(w.dados.regrasRacas["Presente"].poder.lista).map((o) => o.valor);
+		conferir(lista.filter((n) => /^Afinidade Elemental/.test(n)).join() === "Afinidade Elemental", `Presente: Afinidade Elemental uma vez só na lista (${lista.filter((n) => /Afinidade/.test(n))})`);
+		conferir(/escolha o elemento da Afinidade Elemental/.test(w.pendencia({ id: "raca" }) ?? ""), `Afinidade Elemental: pede o elemento (${w.pendencia({ id: "raca" })})`);
+		ctx = await w.ctxRaca();
+		const variante = ctx.info.poderes.flatMap((p) => p.escolha?.variantes ?? [])[0];
+		conferir(variante?.opcoes.map((o) => o.nome).join() === "Água,Fogo,Vegetação" && variante.pendente, "Afinidade Elemental: a tela mostra Água, Fogo e Vegetação");
+		A.definir.call(w, null, { dataset: { campo: variante.campo, valor: "Afinidade Elemental (Água)" } });
+		conferir(!w.pendencia({ id: "raca" }), `Duende: raça completa (${w.pendencia({ id: "raca" })})`);
+		const plano = w.plano();
+		const raciais = plano.gruposPoderes.find((g) => g.raciais).poderes.map((p) => p.name);
+		conferir(raciais.includes("Afinidade Elemental (Água)") && !raciais.includes("Afinidade Elemental"), `Afinidade Elemental: entra na ficha o poder do elemento (${raciais.join(", ")})`);
+		conferir(plano.magiasRaciais.map((m) => `${m.doc.name}/${m.atributo}`).sort().join() === "Criar Elementos/car,Névoa/car", `Afinidade (Água): Criar Elementos e Névoa com Carisma (${plano.magiasRaciais.map((m) => m.doc.name)})`);
+		conferir(plano.atributos.des.racial === 0 && plano.atributos.for.racial === 2, `Duende: valores raciais no plano (${JSON.stringify(plano.atributos)})`);
+		const { criados, atualizado } = await gravar(w);
+		const grande = criados.find((i) => i.name === "R - Duende Grande");
+		const mudancas = (i) => (i?.effects ?? []).flatMap((e) => e.system?.changes ?? e.changes ?? []);
+		conferir(grande && !mudancas(grande).some((c) => /atributos\.\w+\.racial/.test(c.key)) && mudancas(grande).some((c) => c.key === "system.tracos.tamanho"),
+			"Duende Grande: o –1 em Destreza vai para o valor racial da ficha (sai do efeito, que mantém o tamanho)");
+		conferir(atualizado["system.atributos.des.racial"] === 0 && atualizado["system.atributos.for.racial"] === 2, "Duende: a ficha recebe os valores raciais com o +1 da natureza e o –1 do tamanho");
+		const agua = criados.find((i) => i.name === "R - Afinidade Elemental (Água)");
+		conferir(mudancas(agua).some((c) => c.key === "system.attributes.movement.swim.base") && agua.effects.some((e) => e.system?.abilityUse?.custo === -1),
+			"Afinidade (Água): natação e o redutor de –1 PM nas magias");
+		conferir(criados.some((i) => i.name === "R - Névoa") && criados.some((i) => i.name === "R - Criar Elementos"), "Afinidade (Água): as magias entram na ficha");
+		// trocar a natureza tira o +1 extra
+		w.definirCampo("racaEscolhas.naturezaDuende.poderes", ["Natureza Mineral"]);
+		conferir(w.racial("for") === 1 && !(await w.ctxRaca()).info.extras.length, "Duende: sem Natureza Animal, o +1 extra sai");
+	}
+	console.log("  ✓ raças do suplemento: galokk, meio-elfo, vampiro, duende (natureza animal, tamanho, afinidade elemental)");
+}
+
+/* ---------- Necromante (suplemento): o Caminho do Arcanista soma Inteligência nos PM ---------- */
+if (sup) {
+	console.log("\nNecromante:");
+	const dados = await dadosCom({ suplementos: true, supRacas: true, supClasses: true });
+	const w = new ConstrutorFicha(ator("Necromante"));
+	await w._prepareContext();
+	w.render = () => {};
+	w.definirCampo("classe", porNome(dados.classes, "Necromante", "classe").uuid);
+	w.estado.raca = porNome(dados.racas, "Humano", "raça").uuid;
+	const plano = w.plano();
+	const daClasse = plano.gruposPoderes.find((g) => g.prefixo === "1").poderes;
+	const caminho = daClasse.find((p) => p.name === "Caminho do Arcanista: Necromante");
+	conferir(!!caminho, `Necromante: Caminho do Arcanista: Necromante no 1º nível (${daClasse.map((p) => p.name)})`);
+	conferir(plano.ajustesRaciais[caminho?.uuid]?.pmAtributo === "int", "Necromante: o Caminho recebe Inteligência nos PM");
+	const criados = [];
+	const a = {
+		...ator("Necromante"), system: { detalhes: {}, attributes: {} }, update: async () => {}, setFlag: async () => {}, unsetFlag: async () => {},
+		createEmbeddedDocuments: async (tipo, lista) => { criados.push(...lista); return lista.map((d) => ({ ...d, update: async () => {} })); }
+	};
+	await aplicarNaFicha(a, plano, dados);
+	const naFicha = criados.find((i) => i.name === "1 - Caminho do Arcanista: Necromante");
+	conferir(naFicha?.effects.some((e) => (e.system?.changes ?? []).some((c) => c.key === "system.attributes.pm.atributos.int" && c.value === true)), "Necromante: na ficha, o Caminho soma Inteligência nos PM");
+	// o Arcanista do sistema já tem o efeito no Caminho: nada é acrescentado
+	const d2 = await dadosCom(CENARIOS[2].config);
+	const w2 = new ConstrutorFicha(ator("Mago"));
+	await w2._prepareContext();
+	w2.estado = mergeObject(w2.estado, CENARIOS[2].estado(d2));
+	conferir(!Object.values(w2.plano().ajustesRaciais).some((x) => x.pmAtributo), "Arcanista do sistema: o Caminho já soma o atributo, sem ajuste extra");
+	console.log("  ✓ Necromante: Inteligência nos PM pelo Caminho do Arcanista");
+}
+
+/* ---------- Magias e equipamento pelo slideout ---------- */
+{
+	console.log("\nMagias e equipamento pelo slideout:");
+	const A = ConstrutorFicha.DEFAULT_OPTIONS.actions;
+	const c = CENARIOS[2]; // elfo arcanista
+	const dados = await dadosCom(c.config);
+	const w = new ConstrutorFicha(ator("Slideout"));
+	await w._prepareContext();
+	w.estado = mergeObject(w.estado, c.estado(dados));
+	w.render = () => {};
+	w.estado.magias = [];
+	let ctx = await w.ctxMagias();
+	conferir(ctx.abrir?.pendente && /faltam/.test(ctx.abrir.rotulo), `magias: um card só para abrir a lista (${JSON.stringify(ctx.abrir)})`);
+	A.abrirSlideout.call(w, null, { dataset: { campo: "magias", lista: "magia", titulo: "x", limite: String(ctx.qtd) } });
+	const opcoes = w.opcoesSlideout("magia").map((o) => o.valor);
+	for (const u of opcoes.slice(0, ctx.qtd)) A.focarSlideout.call(w, null, { dataset: { valor: u } });
+	conferir(w.estado.magias.length === 0 && w.slideout.selecao.length === ctx.qtd, "magias: marcar no slideout não grava antes de confirmar");
+	A.confirmarSlideout.call(w, null, { dataset: {} });
+	ctx = await w.ctxMagias();
+	conferir(w.estado.magias.length === ctx.qtd && !ctx.abrir.pendente && ctx.abrir.rotulo === "Alterar magias", `magias: confirmar grava todas (${w.estado.magias.length}/${ctx.qtd})`);
+
+	// equipamento: a tela mostra só o escolhido; a escolha é no slideout
+	w.estado.equip.arma = "";
+	let eq = await w.ctxEquipamento();
+	const simples = eq.escolhas.find((x) => x.campo === "equip.arma");
+	conferir(simples && !simples.escolhido && simples.abrir.pendente && simples.lista === "arma:simples" && !eq.escolhas.some((x) => x.cards), "equipamento: sem arma escolhida, só o card para abrir a lista");
+	const armaSimples = w.opcoesSlideout("arma:simples")[0].valor;
+	A.abrirSlideout.call(w, null, { dataset: { campo: "equip.arma", lista: "arma:simples", titulo: "x" } });
+	conferir(!w.slideout.multiplo, "equipamento: arma é escolha única");
+	A.confirmarSlideout.call(w, null, { dataset: { valor: armaSimples } });
+	eq = await w.ctxEquipamento();
+	conferir(w.estado.equip.arma === armaSimples && eq.escolhas.find((x) => x.campo === "equip.arma").escolhido?.nome === armaSimples && eq.info?.nome === armaSimples,
+		"equipamento: a arma escolhida aparece na tela, com os detalhes no painel");
+	const armadura = eq.escolhas.find((x) => x.campo === "equip.armadura");
+	conferir(armadura && !armadura.abrir.pendente && armadura.lista.startsWith("nomes:"), "equipamento: armadura opcional, escolhida pelo slideout");
+	const couro = armadura.lista.slice(6).split("|")[0];
+	A.abrirSlideout.call(w, null, { dataset: { campo: "equip.armadura", lista: armadura.lista, titulo: "x" } });
+	A.confirmarSlideout.call(w, null, { dataset: { valor: couro } });
+	eq = await w.ctxEquipamento();
+	conferir(w.estado.equip.armadura === couro && eq.info?.removerArmadura, "equipamento: a armadura escolhida tem o botão de tirar");
+	A.removerArmadura.call(w);
+	conferir(w.estado.equip.armadura === "", "equipamento: ficar sem armadura");
+	console.log("  ✓ magias (várias de uma vez) e equipamento (só o escolhido na tela, escolha no slideout)");
 }
 
 if (ATUALIZAR) {

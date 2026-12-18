@@ -108,12 +108,28 @@ export function ajustarPoderRacial(data, ajuste) {
 		data.effects = data.effects.filter((ef) => (ef.system?.changes ?? ef.changes ?? []).length || ef.system?.onuse);
 	}
 	if (ajuste.pmBonus) data.effects.push(novoEfeito(data, [mudanca("system.attributes.pm.bonus.total", ajuste.pmBonus)]));
+	// atributo-chave somado nos PM, como o Caminho do Arcanista do sistema (ex.: Necromante do suplemento)
+	if (ajuste.pmAtributo) data.effects.push(novoEfeito(data, [mudanca(`system.attributes.pm.atributos.${ajuste.pmAtributo}`, true, "override")]));
 	// +1 em um atributo escolhido (Habilidade de Herói), como o efeito dos Aumentos de Atributo do sistema
 	if (ajuste.atributo) data.effects.push(novoEfeito(data, [mudanca(`system.atributos.${ajuste.atributo}.value`, 1)]));
 	if (ajuste.nomesMagias?.length) {
 		for (const ef of data.effects) {
 			if (ef.system?.onuse && ef.system.abilityUse?.types?.includes("spell")) ef.system.abilityUse.names = [...ajuste.nomesMagias];
 		}
+	}
+}
+
+/**
+ * Tira dos efeitos de um poder racial os modificadores de atributo da raça ("system.atributos.<k>.racial",
+ * ex.: Duende Grande, –1 em Destreza): o construtor já os soma no valor racial gravado na ficha
+ * (ModeloConstrutor.racialDePoderes); deixá-los no efeito contaria duas vezes.
+ */
+export function semModificadorRacial(data) {
+	const ehRacial = (c) => /^system\.atributos\.\w+\.racial$/.test(String(c.key));
+	for (const ef of data.effects ?? []) {
+		if (ef.disabled || ef.system?.onuse) continue;
+		if (Array.isArray(ef.system?.changes)) ef.system.changes = ef.system.changes.filter((c) => !ehRacial(c));
+		if (Array.isArray(ef.changes)) ef.changes = ef.changes.filter((c) => !ehRacial(c));
 	}
 }
 
@@ -180,7 +196,10 @@ export async function aplicarNaFicha(actor, plano, dados) {
 			if (ajuste) ajustarPoderRacial(data, ajuste);
 			// Aumento de Atributo ganho na criação (Futura Lenda, Aspirante a Herói): conta no patamar do 1º nível
 			if (/^Aumento de Atributo \(/.test(p.name)) foundry.utils.setProperty(data, `flags.${MODULE_ID}.nivel`, 1);
-			if (grupo.raciais) daRaca.push(itens.length);
+			if (grupo.raciais) {
+				semModificadorRacial(data);
+				daRaca.push(itens.length);
+			}
 			itens.push(data);
 		});
 	});

@@ -37,27 +37,23 @@ export class Tela {
 			return { nome: f.nome, img: f.img, sub: f.sub, foco: nome === foco, ...extra };
 		};
 
-		// Arma
-		// Uma arma simples; quem tem proficiência com armas marciais escolhe também uma marcial
+		// Arma e armadura: a tela mostra só o que foi escolhido; a escolha (ou a troca) é feita num slideout.
+		// Uma arma simples; quem tem proficiência com armas marciais escolhe também uma marcial.
 		const vendidosNomes = this.nomesVendidos();
-		const cardEscolha = (nome, campo, atual) => {
-			const vendido = atual === nome && vendidosNomes.has(nome);
-			return card(nome, { campo, valor: nome, selecionado: atual === nome, vendido, ...(vendido ? { sub: "Vendida" } : {}) });
+		const escolha = ({ titulo, campo, lista, rotulo, opcional = false }) => {
+			const atual = foundry.utils.getProperty(e, campo) || "";
+			const vendido = !!atual && vendidosNomes.has(atual);
+			return {
+				titulo, campo, lista, opcional,
+				escolhido: atual ? card(atual, { vendido, ...(vendido ? { sub: "Vendida" } : {}) }) : null,
+				abrir: { rotulo: atual ? "Trocar" : rotulo, pendente: !atual && !opcional, titulo: `${titulo} — escolha uma` }
+			};
 		};
-		const armas = [{ titulo: "Arma simples", campo: "equip.arma", cat: "simples" }];
-		if (prof.includes("marcial")) armas.push({ titulo: "Arma marcial", campo: "equip.armaMarcial", cat: "marcial" });
-		for (const g of armas) {
-			const atual = foundry.utils.getProperty(e, g.campo);
-			g.cards = this.dados.armas.filter((a) => a.system.proficiencia === g.cat).map((a) => cardEscolha(a.name, g.campo, atual));
-		}
-
-		// Armadura
+		const armas = [escolha({ titulo: "Arma simples", campo: "equip.arma", lista: "arma:simples", rotulo: "Escolher arma simples" })];
+		if (prof.includes("marcial")) armas.push(escolha({ titulo: "Arma marcial", campo: "equip.armaMarcial", lista: "arma:marcial", rotulo: "Escolher arma marcial" }));
 		const arm = this.dados.equipamento.armaduras ?? {};
-		const armaduras = [
-			{ nome: "Nenhuma", img: "icons/svg/cancel.svg", sub: "", campo: "equip.armadura", valor: "", selecionado: !e.equip.armadura },
-			...[...(arm.leve ?? []), ...(prof.includes("pesada") ? arm.pesada ?? [] : [])]
-				.map((n) => cardEscolha(n, "equip.armadura", e.equip.armadura))
-		];
+		const nomesArmaduras = [...(arm.leve ?? []), ...(prof.includes("pesada") ? arm.pesada ?? [] : [])];
+		const armadura = escolha({ titulo: "Armadura", campo: "equip.armadura", lista: `nomes:${nomesArmaduras.join("|")}`, rotulo: "Escolher armadura (opcional)", opcional: true });
 
 		// Itens que já recebe
 		const recebidos = [];
@@ -86,12 +82,14 @@ export class Tela {
 			info = {
 				nome: f.nome, img: f.img,
 				stats: f.stats.map(([rotulo, valor]) => ({ rotulo, valor })),
-				descricao: f.doc ? await this.html(f.doc.uuid, f.doc.system?.description?.value) : ""
+				descricao: f.doc ? await this.html(f.doc.uuid, f.doc.system?.description?.value) : "",
+				// a armadura é opcional: o painel dela tem o botão de tirar
+				removerArmadura: foco === e.equip.armadura
 			};
 		}
 		const venda = this.ctxVenda();
 		venda.bloqueado = !!this.pendencia({ id: "equipamento" });
-		return { armas, armaduras, recebidos, info, itensClasse: this.ctxItensClasse(), venda, filtro: this.filtros?.equipamento ?? "" };
+		return { escolhas: [...armas, armadura], recebidos, info, itensClasse: this.ctxItensClasse(), venda, filtro: this.filtros?.equipamento ?? "" };
 	}
 
 	/**
@@ -187,12 +185,9 @@ export class Tela {
 		this.render();
 	}
 
-	/** Escolhe um equipamento e mostra os detalhes dele no painel. */
-	static escolherEquip(event, target) {
-		const { campo, nome } = target.dataset;
-		let valor = target.dataset.valor;
-		if (target.dataset.tipo === "bool") valor = valor === "true";
-		if (nome && nome !== "Nenhuma") this.focoEquip = nome;
-		this.definirCampo(campo, valor);
+	/** Botão "Ficar sem armadura" do painel da armadura escolhida. */
+	static removerArmadura() {
+		this.focoEquip = "";
+		this.definirCampo("equip.armadura", "");
 	}
 }
