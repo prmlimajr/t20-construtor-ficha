@@ -1694,7 +1694,11 @@ if (sup) {
 		w.definirCampo("racaEscolhas.presenteDuende.poderes", ["Afinidade Elemental", "Voo", "Invisibilidade"]);
 		conferir(/Natureza Animal: escolha o atributo/.test(w.pendenciaAtributosExtras() ?? ""), `Duende animal: pede o atributo da natureza (${w.pendenciaAtributosExtras()})`);
 		let ctx = await w.ctxRaca();
-		conferir(ctx.info.extras.length === 1 && ctx.info.extras[0].atributos.length === 6 && ctx.info.extras[0].pendente, "Duende animal: a tela mostra os seis atributos para o +1 da natureza");
+		const natureza = ctx.info.poderes.find((p) => p.escolha?.campo === "racaEscolhas.naturezaDuende")?.escolha;
+		const extra = natureza?.atributosExtras?.[0];
+		conferir(natureza?.atributosExtras.length === 1 && extra.atributos.length === 6 && extra.pendente && extra.campo === "racaAtributosExtras.naturezaAnimal",
+			"Duende animal: o cartão da Natureza mostra os seis atributos para o +1, logo abaixo da escolha");
+		conferir(ctx.info.poderes.filter((p) => p.escolha?.atributosExtras?.length).length === 1, "Duende animal: os atributos aparecem só no cartão da Natureza");
 		w.definirCampo("racaAtributosExtras.naturezaAnimal", "for");
 		conferir(w.racial("for") === 2, `Duende animal: o +1 da natureza soma com o dos Dons (For ${w.racial("for")})`);
 		conferir(w.racial("des") === 0, `Duende Grande: –1 em Destreza (Des ${w.racial("des")}, com o +1 dos Dons)`);
@@ -1724,7 +1728,7 @@ if (sup) {
 		conferir(criados.some((i) => i.name === "R - Névoa") && criados.some((i) => i.name === "R - Criar Elementos"), "Afinidade (Água): as magias entram na ficha");
 		// trocar a natureza tira o +1 extra
 		w.definirCampo("racaEscolhas.naturezaDuende.poderes", ["Natureza Mineral"]);
-		conferir(w.racial("for") === 1 && !(await w.ctxRaca()).info.extras.length, "Duende: sem Natureza Animal, o +1 extra sai");
+		conferir(w.racial("for") === 1 && !(await w.ctxRaca()).info.poderes.some((p) => p.escolha?.atributosExtras?.length), "Duende: sem Natureza Animal, o +1 extra sai (e os atributos somem do cartão)");
 	}
 	console.log("  ✓ raças do suplemento: galokk, meio-elfo, vampiro, duende (natureza animal, tamanho, afinidade elemental)");
 }

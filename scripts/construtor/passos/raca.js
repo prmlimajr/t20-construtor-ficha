@@ -85,7 +85,9 @@ export class Tela {
 				const info = daRaca ? { nome: regra.titulo, escolhaDaRaca: true } : await this.infoPoder(p);
 				if (regra?.tipo) {
 					info.escolha = this.ctxEscolhaRacial(p, regra);
-					info.aberto = !!info.escolha.pendente;
+					// +1 extra liberado por esta escolha (duende de Natureza Animal): escolhido no mesmo cartão
+					info.escolha.atributosExtras = this.ctxAtributosExtras(regra.id);
+					info.aberto = !!info.escolha.pendente || info.escolha.atributosExtras.some((x) => x.pendente);
 				}
 				if (regra?.magiasFixas) {
 					info.magiasFixas = regra.atributo
@@ -95,7 +97,6 @@ export class Tela {
 				poderes.push(info);
 			}
 			const din = this.atributosLivres(r);
-			const extras = this.racasAbertas ? [] : this.atributosExtrasRaca();
 			info = {
 				nome: r.name, img: r.img, fonte: fonteDe(this.dados, r),
 				doSuplemento: !!this.dados.fonteSuplemento?.has(r.uuid),
@@ -111,17 +112,24 @@ export class Tela {
 					: null,
 				qtdDinamicos: Math.min(din.qtd, din.lista.length),
 				tituloDinamicos: din.titulo || (Math.min(din.qtd, din.lista.length) === 1 ? "Escolha o atributo que recebe +1" : `Escolha ${Math.min(din.qtd, din.lista.length)} atributos para receber +1`),
-				// +1 extra (duende de Natureza Animal): pode cair num atributo que já recebeu o +1 dos Dons
-				extras: extras.map((x) => ({
-					titulo: x.titulo, nota: x.nota ?? "", campo: `racaAtributosExtras.${x.id}`,
-					pendente: !e.racaAtributosExtras?.[x.id],
-					atributos: ATRIBUTOS.map((k) => ({ chave: k, nome: NOMES_ATRIBUTOS[k], selecionado: e.racaAtributosExtras?.[x.id] === k }))
-				})),
 				dinamicosDeduzidos: din.deduzido,
 				semOrigem: this.racaSemOrigem
 			};
 		}
 		return { racas, grupos, variosGrupos: grupos.length > 1, filtro: this.filtros?.raca ?? "", info };
+	}
+
+	/**
+	 * +1 extras da raça liberados pela escolha `idEscolha` (duende de Natureza Animal): os seis atributos,
+	 * mostrados logo abaixo da escolha que os libera. Valem também com Raças Abertas.
+	 */
+	ctxAtributosExtras(idEscolha) {
+		const escolhidos = this.estado.racaAtributosExtras ?? {};
+		return this.atributosExtrasRaca().filter((x) => x.escolha === idEscolha).map((x) => ({
+			titulo: x.titulo, nota: x.nota ?? "", campo: `racaAtributosExtras.${x.id}`,
+			pendente: !ATRIBUTOS.includes(escolhidos[x.id]),
+			atributos: ATRIBUTOS.map((k) => ({ chave: k, nome: NOMES_ATRIBUTOS[k], selecionado: escolhidos[x.id] === k }))
+		}));
 	}
 
 	/** Raças abertas: uma linha por modificador, com os seis atributos para escolher. */
