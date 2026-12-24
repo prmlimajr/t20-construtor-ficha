@@ -543,6 +543,21 @@
         "maximo": 1
       }
     },
+    "raca:Moreau": {
+      "atributosLivres": {
+        "lista": [
+          "for",
+          "des",
+          "con",
+          "int",
+          "sab",
+          "car"
+        ],
+        "quantidade": 2,
+        "acumula": true,
+        "titulo": "+1 em dois atributos (pode ser o mesmo duas vezes)"
+      }
+    },
     "raca:Galokk": {
       "atributosLivres": {
         "lista": [

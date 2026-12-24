@@ -1687,6 +1687,42 @@ if (sup) {
 		}
 	}
 
+	// Moreau (todas as heranças): os dois +1 podem ir para o mesmo atributo
+	{
+		const moreaus = dados.racas.filter((r) => /^Moreau - /.test(r.name));
+		conferir(moreaus.length === 12, `Moreau: 12 heranças (${moreaus.length})`);
+		const clicar = (w, k) => A.acumularAtributo.call(w, null, { dataset: { valor: k, limite: "2" } });
+		for (const r of moreaus) {
+			const w = await novo(r.name);
+			const fixo = (k) => r.system.atributos?.[k] ?? 0;
+			clicar(w, "for");
+			conferir(/2 atributos/.test(w.pendencia({ id: "raca" }) ?? ""), `${r.name}: com um +1, ainda falta outro`);
+			clicar(w, "for");
+			conferir(w.racial("for") === fixo("for") + 2 && !/atributo/.test(w.pendencia({ id: "raca" }) ?? ""), `${r.name}: +1 duas vezes em Força (${w.racial("for")})`);
+			const { info } = await w.ctxRaca();
+			conferir(info.dinamicosAcumulam && info.dinamicos.find((x) => x.chave === "for").valor === "+2", `${r.name}: o botão mostra +2`);
+			const { atualizado } = await gravar(w);
+			conferir(atualizado["system.atributos.for.racial"] === fixo("for") + 2, `${r.name}: Força racial na ficha (${atualizado["system.atributos.for.racial"]})`);
+			clicar(w, "for");
+			clicar(w, "des");
+			clicar(w, "sab");
+			conferir(w.racial("for") === fixo("for") && w.racial("des") === fixo("des") + 1 && w.racial("sab") === fixo("sab") + 1, `${r.name}: trocar por dois atributos diferentes`);
+		}
+		conferir(!(await (await novo("Humano")).ctxRaca()).info.dinamicosAcumulam, "Humano: os +1 continuam em atributos diferentes");
+		const getOriginal = game.settings.get;
+		game.settings.get = (modulo, chave) => (modulo === "tormenta20" && chave === "openRaces" ? true : getOriginal(modulo, chave));
+		try {
+			const w = await novo("Moreau - Herança do Lobo");
+			w.modificadoresRaca().forEach((_, i) => {
+				conferir(!w.ctxRacaAberta(w.raca).linhas[i].atributos.find((a) => a.chave === "for").bloqueado, `Raças Abertas: o ${i + 1}º +1 do moreau pode ir para Força`);
+				A.atribuirAberto.call(w, null, { dataset: { indice: String(i), valor: "for" } });
+			});
+			conferir(w.racial("for") === 3, `Raças Abertas: moreau com os três +1 em Força (${w.racial("for")})`);
+		} finally {
+			game.settings.get = getOriginal;
+		}
+		console.log("  ✓ moreau: 12 heranças, +1 duas vezes no mesmo atributo");
+	}
 	// Galokk: For +1, Con +1 e +1 em um atributo qualquer (inclusive Força ou Constituição)
 	{
 		const w = await novo("Galokk");
@@ -1757,6 +1793,41 @@ if (sup) {
 		conferir(w.racial("for") === 1 && !(await w.ctxRaca()).info.poderes.some((p) => p.escolha?.atributosExtras?.length), "Duende: sem Natureza Animal, o +1 extra sai (e os atributos somem do cartão)");
 	}
 	console.log("  ✓ raças do suplemento: galokk, meio-elfo, vampiro, duende (natureza animal, tamanho, afinidade elemental)");
+}
+
+/* ---------- Classes do suplemento: habilidades de 1º nível iguais às da tabela do livro ---------- */
+if (sup) {
+	console.log("\nHabilidades de 1º nível do suplemento:");
+	const dados = await dadosCom({ suplementos: true, supRacas: true, supClasses: true });
+	const progressao = JSON.parse(fs.readFileSync(path.join(raizModulo, "data/progressao.json"), "utf8"));
+	const ordem = (l) => [...l].sort().join(", ");
+	let total = 0;
+	for (const c of dados.classes.filter((x) => String(x.uuid).includes(SUPLEMENTO_ID))) {
+		const daTabela = (progressao[c.name]?.niveis?.["1"]?.habilidades ?? []).map((h) => h.nome ?? h);
+		// o Caminho próprio do Necromante não está na tabela
+		const regra = dados.regrasClasses[c.name].habilidades.filter((n) => n !== `Caminho do Arcanista: ${c.name}`);
+		conferir(daTabela.length > 0 && ordem(regra) === ordem(daTabela), `${c.name}: 1º nível [${ordem(regra)}], tabela [${ordem(daTabela)}]`);
+		total++;
+	}
+	conferir(total > 0, "nenhuma classe do suplemento conferida");
+	const tipos = dados.regrasClasses.Treinador.escolhas.find((e) => e.titulo === "Tipo")?.opcoes ?? [];
+	conferir(tipos.length === 5, `Treinador: 5 tipos de Melhor Amigo para escolher (${tipos.length})`);
+	console.log(`  ✓ ${total} classes iguais à tabela; Treinador escolhe entre ${tipos.length} tipos`);
+}
+
+/* ---------- Santo (suplemento): Ladainha de Combate no 1º nível (o texto dela cita "pré-requisitos") ---------- */
+if (sup) {
+	console.log("\nSanto:");
+	const dados = await dadosCom({ suplementos: true, supRacas: true, supClasses: true });
+	const w = new ConstrutorFicha(ator("Santo"));
+	await w._prepareContext();
+	w.render = () => {};
+	w.definirCampo("classe", porNome(dados.classes, "Santo", "classe").uuid);
+	w.estado.raca = porNome(dados.racas, "Humano", "raça").uuid;
+	const nomes = w.plano().gruposPoderes.find((g) => g.prefixo === "1").poderes.map((p) => p.name);
+	for (const n of ["Abençoado", "Código do Herói", "Ladainha de Combate"]) conferir(nomes.includes(n), `Santo: ${n} no 1º nível (${nomes})`);
+	conferir(!nomes.some((n) => ["Santo Curandeiro", "Vaso do Espírito", "Mártir", "Pira Santa", "Vingador Santificado"].includes(n)), `Santo: sem habilidades de nível maior (${nomes})`);
+	console.log(`  1º nível: ${nomes.join(", ")}`);
 }
 
 /* ---------- Necromante (suplemento): o Caminho do Arcanista soma Inteligência nos PM ---------- */

@@ -126,7 +126,7 @@ export async function carregarDados() {
 async function carregar() {
 	const inicio = performance.now();
 	// arquivos JSON do módulo (pequenos) primeiro: o suplemento precisa das regras de classe
-	const [regrasClasses, origens, regionais, divindades, equipamento, escolas, regrasRacas, regrasPoderesClasse, configSuplementos, idades] =
+	const [regrasClasses, origens, regionais, divindades, equipamento, escolas, regrasRacas, regrasPoderesClasse, configSuplementos, idades, progressao] =
 		await Promise.all([
 			lerJson("classes.json"),
 			lerJson("origens.json"),
@@ -137,7 +137,8 @@ async function carregar() {
 			lerJson("racas.json"),
 			lerJson("poderes-classe.json"),
 			lerJson("suplementos.json"),
-			lerJson("idades.json")
+			lerJson("idades.json"),
+			lerJson("progressao.json")
 		]);
 
 	// todos os compêndios ao mesmo tempo (é a parte demorada)
@@ -152,7 +153,7 @@ async function carregar() {
 		packEfeitos ? packEfeitos.getDocuments() : [],
 		packEquip ? packEquip.getDocuments() : [],
 		carregarSuplementos({
-			regrasClasses, divindades: divindades.divindades ?? [], origensRegionais: regionais.origens ?? []
+			regrasClasses, divindades: divindades.divindades ?? [], origensRegionais: regionais.origens ?? [], progressao
 		}, configSuplementos)
 	]);
 

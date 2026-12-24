@@ -130,7 +130,8 @@ export function atributosDinamicosRaca(r) {
 
 /* ---------------- Classes ---------------- */
 
-const RE_NIVEL_SUPERIOR = /^(no|a partir do|ao atingir o|quando atinge o|em)\s+\d+º\s+n[ií]vel|pr[eé]-requisito/i;
+// "Pré-requisito:" com dois-pontos: a Ladainha de Combate (Santo) só cita "conta como Aura Sagrada para pré-requisitos"
+const RE_NIVEL_SUPERIOR = /^(no|a partir do|ao atingir o|quando atinge o|em)\s+\d+[º°]\s+n[ií]vel|pr[eé]-requisitos?\s*:/i;
 
 /** Habilidades de 1º nível prováveis: as da classe cujo texto não fala de nível maior nem pré-requisito. */
 function habilidadesNivel1(nomeClasse, poderesSup) {
@@ -138,6 +139,21 @@ function habilidadesNivel1(nomeClasse, poderesSup) {
 		.filter((p) => p.system?.tipo === "ability" && p.system?.subtipo === nomeClasse)
 		.filter((p) => !RE_NIVEL_SUPERIOR.test(texto(p.system?.description?.value).slice(0, 400)))
 		.map((p) => p.name);
+}
+
+/** Prefixo de uma alternativa "Prefixo: Opção" (ex.: "Tipo: Animal" → "Tipo"), ou null. */
+const prefixoDe = (nome) => /^([^:]+):\s+.+$/.exec(nome)?.[1] ?? null;
+
+/**
+ * Habilidades de 1º nível pela tabela da classe (data/progressao.json), mais as alternativas
+ * "Prefixo: Opção" do suplemento, que são uma escolha e não aparecem na tabela (tipos do Melhor
+ * Amigo do Treinador). Sem tabela, null: vale a dedução pelo texto.
+ */
+function habilidadesDaTabela(nomeClasse, deduzidas, progressao) {
+	const daTabela = progressao?.[nomeClasse]?.niveis?.["1"]?.habilidades;
+	if (!daTabela) return null;
+	const nomes = daTabela.map((h) => (typeof h === "string" ? h : h.nome));
+	return [...nomes, ...deduzidas.filter((n) => prefixoDe(n) && !nomes.includes(n))];
 }
 
 /** Conjuração a partir do texto de "Magias (...)": tipo, quantidade inicial, escolas e atributo. */
@@ -205,9 +221,10 @@ function periciasDoTexto(texto, regrasBase) {
  * 1. regras completas em data/suplementos.json → "classes";
  * 2. variante de uma classe básica ("variantes"): herda perícias e proficiências da base;
  * 3. dedução: perícias livres, só proficiências básicas.
- * As habilidades de 1º nível, a conjuração e a devoção vêm dos poderes da própria classe.
+ * As habilidades de 1º nível vêm da tabela da classe (data/progressao.json) ou, sem ela, do texto dos
+ * poderes; a conjuração e a devoção, dos poderes da própria classe.
  */
-function regrasClasseSuplemento(doc, poderesSup, regrasBase, config) {
+function regrasClasseSuplemento(doc, poderesSup, regrasBase, config, progressao) {
 	// regras cadastradas à mão (data/suplementos.json → classes): substituem a dedução automática.
 	// Aceitam "periciasTexto" (texto do livro) e "variante" (classe básica de onde vêm as proficiências).
 	const manual = config.classes?.[doc.name];
@@ -223,7 +240,10 @@ function regrasClasseSuplemento(doc, poderesSup, regrasBase, config) {
 			suplemento: true
 		};
 	}
-	const habilidades = habilidadesNivel1(doc.name, poderesSup);
+	const deduzidas = habilidadesNivel1(doc.name, poderesSup);
+	const daTabela = habilidadesDaTabela(doc.name, deduzidas, progressao);
+	const habilidades = daTabela ?? deduzidas;
+	const origemHabilidades = daTabela ? "conforme a tabela do livro" : "deduzidas dos poderes do suplemento";
 	const porNome = (n) => poderesSup.find((p) => p.name === n);
 	// variante do arcanista com Caminho próprio (ex.: "Caminho do Arcanista: Necromante", com subtipo Arcanista
 	// no compêndio): é uma habilidade de 1º nível da variante
@@ -239,8 +259,8 @@ function regrasClasseSuplemento(doc, poderesSup, regrasBase, config) {
 	const escolhas = [];
 	const porPrefixo = new Map();
 	for (const h of habilidades) {
-		const m = /^([^:]+):\s+.+$/.exec(h);
-		if (m) (porPrefixo.get(m[1]) ?? porPrefixo.set(m[1], []).get(m[1])).push(h);
+		const prefixo = prefixoDe(h);
+		if (prefixo) (porPrefixo.get(prefixo) ?? porPrefixo.set(prefixo, []).get(prefixo)).push(h);
 	}
 	for (const [prefixo, opcoes] of porPrefixo) {
 		if (opcoes.length < 2) continue;
@@ -267,8 +287,8 @@ function regrasClasseSuplemento(doc, poderesSup, regrasBase, config) {
 			equipamentoExtra: base.equipamentoExtra ?? [],
 			suplemento: true,
 			aviso: doLivro
-				? `Variante de ${nomeBase}: perícias conforme o livro; proficiências herdadas de ${nomeBase}; habilidades de 1º nível deduzidas dos poderes do suplemento. Confira com o livro.`
-				: `Variante de ${nomeBase}: perícias e proficiências herdadas de ${nomeBase}; habilidades de 1º nível deduzidas dos poderes do suplemento. Confira com o livro.`
+				? `Variante de ${nomeBase}: perícias conforme o livro; proficiências herdadas de ${nomeBase}; habilidades de 1º nível ${origemHabilidades}. Confira com o livro.`
+				: `Variante de ${nomeBase}: perícias e proficiências herdadas de ${nomeBase}; habilidades de 1º nível ${origemHabilidades}. Confira com o livro.`
 		};
 	}
 	if (doLivro) {
@@ -281,7 +301,7 @@ function regrasClasseSuplemento(doc, poderesSup, regrasBase, config) {
 			...(devocao ? { devocao } : {}),
 			equipamentoExtra: [],
 			suplemento: true,
-			aviso: "Classe de suplemento: perícias conforme o livro; proficiências (só as básicas) e habilidades de 1º nível deduzidas dos dados do suplemento. Confira com o livro."
+			aviso: `Classe de suplemento: perícias conforme o livro; só proficiências básicas; habilidades de 1º nível ${origemHabilidades}. Confira com o livro.`
 		};
 	}
 	return {
@@ -294,7 +314,7 @@ function regrasClasseSuplemento(doc, poderesSup, regrasBase, config) {
 		...(devocao ? { devocao } : {}),
 		equipamentoExtra: [],
 		suplemento: true,
-		aviso: "Classe de suplemento sem regras cadastradas: indique as perícias treinadas da classe no passo Perícias (conforme o livro); só proficiências básicas e habilidades de 1º nível deduzidas. Confira com o livro."
+		aviso: `Classe de suplemento sem regras cadastradas: indique as perícias treinadas da classe no passo Perícias (conforme o livro); só proficiências básicas; habilidades de 1º nível ${origemHabilidades}. Confira com o livro.`
 	};
 }
 
@@ -451,7 +471,7 @@ function origensMundanas(poderesSup, fonte, config) {
 
 /**
  * Lê os compêndios do suplemento e devolve o conteúdo já filtrado pelas chaves ligadas.
- * `base`: { regrasClasses, divindades, origensRegionais } do construtor.
+ * `base`: { regrasClasses, divindades, origensRegionais, progressao } do construtor.
  */
 export async function carregarSuplementos(base, config) {
 	const vazio = { ligado: false, racas: [], classes: [], regrasClasses: {}, poderes: [], magias: [], itens: [], fonte: new Map(), uuids: new Set() };
@@ -498,7 +518,7 @@ export async function carregarSuplementos(base, config) {
 		// poderes de distinção: só para quem tem a marca da distinção (ver distincoes.js)
 		distincoes: indexarDistincoes(daDistincao)
 	};
-	for (const c of out.classes) out.regrasClasses[c.name] = regrasClasseSuplemento(c, poderesSup, base.regrasClasses, config);
+	for (const c of out.classes) out.regrasClasses[c.name] = regrasClasseSuplemento(c, poderesSup, base.regrasClasses, config, base.progressao);
 
 	if (conteudoLigado("Itens")) {
 		for (const d of docs) {

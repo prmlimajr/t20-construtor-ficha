@@ -357,17 +357,27 @@ export class ModeloConstrutor {
 			const mods = this.modificadoresRaca(r);
 			return (this.estado.racaAbertos ?? []).reduce((soma, atr, i) => soma + (atr === k ? mods[i] ?? 0 : 0), 0) + extras;
 		}
-		return (r.system.atributos?.[k] ?? 0) + (this.estado.racaAtributos.includes(k) ? 1 : 0) + extras;
+		return (r.system.atributos?.[k] ?? 0) + this.estado.racaAtributos.filter((x) => x === k).length + extras;
 	}
 
 	/**
-	 * Os +1 que a raça distribui: {lista, qtd, deduzido, titulo}. A regra de data/racas.json
+	 * Regra "atributosLivres" da raça em data/racas.json, ou null. Vale a de "raca:<Nome>" ou, sem ela, a
+	 * da família ("Moreau - Herança do Lobo" → "raca:Moreau"). "acumula": os +1 podem ir para o mesmo atributo.
+	 */
+	#regraAtributosLivres(r) {
+		if (!r) return null;
+		const regras = this.dados.regrasRacas;
+		return (regras[`raca:${r.name}`] ?? regras[`raca:${r.name.split(" - ")[0]}`])?.atributosLivres ?? null;
+	}
+
+	/**
+	 * Os +1 que a raça distribui: {lista, qtd, deduzido, titulo, acumula}. A regra de data/racas.json
 	 * ("atributosLivres" em "raca:<Nome>") vale no lugar do que o sistema deduz do texto da raça.
 	 */
 	atributosLivres(r = this.raca) {
-		const regra = r ? this.dados.regrasRacas[`raca:${r.name}`]?.atributosLivres : null;
-		if (regra) return { lista: [...regra.lista], qtd: regra.quantidade, deduzido: false, titulo: regra.titulo ?? "" };
-		return { ...atributosDinamicosRaca(r), titulo: "" };
+		const regra = this.#regraAtributosLivres(r);
+		if (regra) return { lista: [...regra.lista], qtd: regra.quantidade, deduzido: false, titulo: regra.titulo ?? "", acumula: !!regra.acumula };
+		return { ...atributosDinamicosRaca(r), titulo: "", acumula: false };
 	}
 
 	/**
@@ -376,8 +386,9 @@ export class ModeloConstrutor {
 	 * meio-elfo: Inteligência). Vem da regra "atributosLivres" de data/racas.json.
 	 */
 	atributosRepetiveis(r = this.raca) {
-		const regra = r ? this.dados.regrasRacas[`raca:${r.name}`]?.atributosLivres : null;
+		const regra = this.#regraAtributosLivres(r);
 		if (!regra) return [];
+		if (regra.acumula) return [...regra.lista]; // moreau: qualquer um
 		return ATRIBUTOS.filter((k) => Number(r.system.atributos?.[k] ?? 0) > 0 && regra.lista.includes(k));
 	}
 
