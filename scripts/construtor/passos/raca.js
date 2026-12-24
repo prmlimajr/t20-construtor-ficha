@@ -17,6 +17,8 @@ export const passo = {
 		const e = this.estado;
 		const r = this.raca;
 		if (!r) return "Escolha uma raça.";
+		const acima = this.atributoAcimaDoMaximo(r);
+		if (acima) return `${NOMES_ATRIBUTOS[acima]}: a raça dá no máximo ${sinal(this.atributosLivres(r).maximo)} em um atributo.`;
 		if (this.racasAbertas) {
 			const mods = this.modificadoresRaca(r);
 			const feitos = mods.filter((_, i) => e.racaAbertos?.[i]).length;
@@ -116,6 +118,7 @@ export class Tela {
 				tituloDinamicos: din.titulo || (Math.min(din.qtd, din.lista.length) === 1 ? "Escolha o atributo que recebe +1" : `Escolha ${Math.min(din.qtd, din.lista.length)} atributos para receber +1`),
 				dinamicosDeduzidos: din.deduzido,
 				dinamicosAcumulam: din.acumula,
+				maximoDinamicos: sinal(din.maximo),
 				semOrigem: this.racaSemOrigem
 			};
 		}
@@ -140,13 +143,14 @@ export class Tela {
 		const usados = this.estado.racaAbertos ?? [];
 		const mods = this.modificadoresRaca(r);
 		const repetiveis = this.atributosRepetiveis(r);
-		const { acumula } = this.atributosLivres(r);
+		const { acumula, maximo } = this.atributosLivres(r);
 		// um modificador por atributo: os já usados por outra linha ficam bloqueados. Exceção: os atributos
 		// que a raça deixa repetir aceitam dois modificadores positivos (vampiro: Carisma +2);
-		// se os +1 da raça se acumulam (moreau), aceitam todos os positivos.
+		// se os +1 da raça se acumulam (moreau), aceitam os positivos até o máximo dela.
 		const bloqueado = (i, k) => {
 			const outros = usados.map((x, j) => (j !== i && x === k ? j : -1)).filter((j) => j >= 0);
 			if (!outros.length) return false;
+			if (acumula && outros.reduce((s, j) => s + mods[j], mods[i]) > maximo) return true;
 			return !(repetiveis.includes(k) && (acumula || outros.length === 1) && mods[i] > 0 && outros.every((j) => mods[j] > 0));
 		};
 		return {
@@ -162,20 +166,22 @@ export class Tela {
 			})),
 			feitos: mods.filter((_, i) => usados[i]).length,
 			total: mods.length,
-			acumula
+			acumula, maximo: sinal(maximo)
 		};
 	}
 
 	/* Ações do passo (ApplicationV2 chama com this = janela). */
 
 	/**
-	 * Raça cujos +1 se acumulam (moreau): cada clique põe um +1 no atributo; sem +1 sobrando, ou com todos
-	 * nele, o clique num atributo marcado tira os dele.
+	 * Raça cujos +1 se acumulam (moreau): cada clique põe um +1 no atributo; sem +1 sobrando, ou com o
+	 * atributo no máximo da raça (contando o fixo), o clique num atributo marcado tira os dele.
 	 */
 	static acumularAtributo(event, target) {
 		const k = target.dataset.valor;
 		const lista = this.estado.racaAtributos;
-		if (lista.length < Number(target.dataset.limite)) this.definirCampo("racaAtributos", [...lista, k]);
+		const { maximo } = this.atributosLivres();
+		const total = Number(this.raca.system.atributos?.[k] ?? 0) + lista.filter((x) => x === k).length;
+		if (lista.length < Number(target.dataset.limite) && total < maximo) this.definirCampo("racaAtributos", [...lista, k]);
 		else if (lista.includes(k)) this.definirCampo("racaAtributos", lista.filter((x) => x !== k));
 		else ui.notifications.info(`Você já distribuiu os ${lista.length} +1. Clique num atributo marcado para trocar.`);
 	}

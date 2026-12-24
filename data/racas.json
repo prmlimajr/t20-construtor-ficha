@@ -555,7 +555,8 @@
         ],
         "quantidade": 2,
         "acumula": true,
-        "titulo": "+1 em dois atributos (pode ser o mesmo duas vezes)"
+        "maximo": 2,
+        "titulo": "+1 em dois atributos (podem se acumular, até +2 no total do atributo)"
       }
     },
     "raca:Galokk": {

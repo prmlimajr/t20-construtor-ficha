@@ -1697,6 +1697,15 @@ if (sup) {
 			const fixo = (k) => r.system.atributos?.[k] ?? 0;
 			clicar(w, "for");
 			conferir(/2 atributos/.test(w.pendencia({ id: "raca" }) ?? ""), `${r.name}: com um +1, ainda falta outro`);
+			if (fixo("for")) {
+				// Força fixa +1: aceita um +1 só; o segundo clique tira
+				conferir(w.racial("for") === 2, `${r.name}: Força +2 com o fixo (${w.racial("for")})`);
+				clicar(w, "for");
+				conferir(w.racial("for") === 1, `${r.name}: Força não passa de +2 (${w.racial("for")})`);
+				w.definirCampo("racaAtributos", ["for", "for"]);
+				conferir(/no máximo \+2/.test(w.pendencia({ id: "raca" }) ?? ""), `${r.name}: Força +3 vira pendência`);
+				continue;
+			}
 			clicar(w, "for");
 			conferir(w.racial("for") === fixo("for") + 2 && !/atributo/.test(w.pendencia({ id: "raca" }) ?? ""), `${r.name}: +1 duas vezes em Força (${w.racial("for")})`);
 			const { info } = await w.ctxRaca();
@@ -1708,20 +1717,29 @@ if (sup) {
 			clicar(w, "sab");
 			conferir(w.racial("for") === fixo("for") && w.racial("des") === fixo("des") + 1 && w.racial("sab") === fixo("sab") + 1, `${r.name}: trocar por dois atributos diferentes`);
 		}
+		{
+			// lobo: Carisma +1 fixo, mais um +1 = +2; o outro +1 vai para outro atributo
+			const w = await novo("Moreau - Herança do Lobo");
+			clicar(w, "car");
+			clicar(w, "des");
+			clicar(w, "car");
+			clicar(w, "car");
+			conferir(w.racial("car") === 2 && w.racial("des") === 1 && !/atributo/.test(w.pendencia({ id: "raca" }) ?? ""), `Moreau do Lobo: Carisma +2 e Destreza +1 (Car ${w.racial("car")}, Des ${w.racial("des")})`);
+		}
 		conferir(!(await (await novo("Humano")).ctxRaca()).info.dinamicosAcumulam, "Humano: os +1 continuam em atributos diferentes");
 		const getOriginal = game.settings.get;
 		game.settings.get = (modulo, chave) => (modulo === "tormenta20" && chave === "openRaces" ? true : getOriginal(modulo, chave));
 		try {
 			const w = await novo("Moreau - Herança do Lobo");
-			w.modificadoresRaca().forEach((_, i) => {
+			[0, 1].forEach((i) => {
 				conferir(!w.ctxRacaAberta(w.raca).linhas[i].atributos.find((a) => a.chave === "for").bloqueado, `Raças Abertas: o ${i + 1}º +1 do moreau pode ir para Força`);
 				A.atribuirAberto.call(w, null, { dataset: { indice: String(i), valor: "for" } });
 			});
-			conferir(w.racial("for") === 3, `Raças Abertas: moreau com os três +1 em Força (${w.racial("for")})`);
+			conferir(w.racial("for") === 2 && w.ctxRacaAberta(w.raca).linhas[2].atributos.find((a) => a.chave === "for").bloqueado, `Raças Abertas: moreau para em +2 em Força (${w.racial("for")})`);
 		} finally {
 			game.settings.get = getOriginal;
 		}
-		console.log("  ✓ moreau: 12 heranças, +1 duas vezes no mesmo atributo");
+		console.log("  ✓ moreau: 12 heranças, +1 duas vezes no mesmo atributo, no máximo +2");
 	}
 	// Galokk: For +1, Con +1 e +1 em um atributo qualquer (inclusive Força ou Constituição)
 	{

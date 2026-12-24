@@ -27,7 +27,7 @@
 		{{#if info.abertos}}
 		<div class="cf-bloco cf-racas-abertas">
 			<h4>Distribua os modificadores da raça <small>({{info.abertos.feitos}}/{{info.abertos.total}})</small></h4>
-			<p class="cf-nota"><i class="fa-solid fa-circle-info"></i> Raças abertas (regra opcional do sistema): cada modificador vai para o atributo que você quiser, {{#if info.abertos.acumula}}e os positivos podem se acumular no mesmo atributo{{else}}no máximo um por atributo{{/if}}.</p>
+			<p class="cf-nota"><i class="fa-solid fa-circle-info"></i> Raças abertas (regra opcional do sistema): cada modificador vai para o atributo que você quiser, {{#if info.abertos.acumula}}e os positivos podem se acumular no mesmo atributo, até {{info.abertos.maximo}}{{else}}no máximo um por atributo{{/if}}.</p>
 			{{#each info.abertos.linhas}}
 			<div class="cf-aberto-linha">
 				<span class="cf-aberto-valor {{#if negativo}}negativo{{/if}}">{{valor}}</span>
@@ -45,7 +45,7 @@
 		<div class="cf-bloco">
 			<h4>{{info.tituloDinamicos}}</h4>
 			{{#if info.dinamicosDeduzidos}}<p class="cf-nota"><i class="fa-solid fa-circle-info"></i> Regra deduzida do texto do suplemento; confira com o livro.</p>{{/if}}
-			{{#if info.dinamicosAcumulam}}<p class="cf-nota"><i class="fa-solid fa-circle-info"></i> Clique duas vezes no mesmo atributo para somar +2 nele. Para trocar, clique num atributo marcado.</p>{{/if}}
+			{{#if info.dinamicosAcumulam}}<p class="cf-nota"><i class="fa-solid fa-circle-info"></i> Os dois +1 podem ir para o mesmo atributo (clique duas vezes), mas nenhum passa de {{info.maximoDinamicos}} no total, contando o bônus fixo da raça. Para trocar, clique num atributo marcado.</p>{{/if}}
 			<div class="cf-chips">
 				{{#each info.dinamicos}}
 				<button type="button" class="cf-chip {{#if selecionado}}selecionado{{/if}}" {{#if ../info.dinamicosAcumulam}}data-action="acumularAtributo"{{else}}data-action="alternar"{{/if}}

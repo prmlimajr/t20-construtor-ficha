@@ -362,7 +362,8 @@ export class ModeloConstrutor {
 
 	/**
 	 * Regra "atributosLivres" da raça em data/racas.json, ou null. Vale a de "raca:<Nome>" ou, sem ela, a
-	 * da família ("Moreau - Herança do Lobo" → "raca:Moreau"). "acumula": os +1 podem ir para o mesmo atributo.
+	 * da família ("Moreau - Herança do Lobo" → "raca:Moreau"). "acumula": os +1 podem ir para o mesmo atributo,
+	 * até "maximo" no total, contando o modificador fixo da raça.
 	 */
 	#regraAtributosLivres(r) {
 		if (!r) return null;
@@ -371,13 +372,23 @@ export class ModeloConstrutor {
 	}
 
 	/**
-	 * Os +1 que a raça distribui: {lista, qtd, deduzido, titulo, acumula}. A regra de data/racas.json
+	 * Os +1 que a raça distribui: {lista, qtd, deduzido, titulo, acumula, maximo}. A regra de data/racas.json
 	 * ("atributosLivres" em "raca:<Nome>") vale no lugar do que o sistema deduz do texto da raça.
 	 */
 	atributosLivres(r = this.raca) {
 		const regra = this.#regraAtributosLivres(r);
-		if (regra) return { lista: [...regra.lista], qtd: regra.quantidade, deduzido: false, titulo: regra.titulo ?? "", acumula: !!regra.acumula };
-		return { ...atributosDinamicosRaca(r), titulo: "", acumula: false };
+		if (regra) return { lista: [...regra.lista], qtd: regra.quantidade, deduzido: false, titulo: regra.titulo ?? "", acumula: !!regra.acumula, maximo: regra.maximo ?? Infinity };
+		return { ...atributosDinamicosRaca(r), titulo: "", acumula: false, maximo: Infinity };
+	}
+
+	/** Atributo que os +1 da raça deixam acima do máximo dela (moreau: +2), ou null. */
+	atributoAcimaDoMaximo(r = this.raca) {
+		const { maximo } = this.atributosLivres(r);
+		const mods = this.modificadoresRaca(r);
+		const total = (k) => (this.racasAbertas
+			? (this.estado.racaAbertos ?? []).reduce((s, atr, i) => s + (atr === k ? mods[i] ?? 0 : 0), 0)
+			: Number(r.system.atributos?.[k] ?? 0) + this.estado.racaAtributos.filter((x) => x === k).length);
+		return ATRIBUTOS.find((k) => total(k) > maximo) ?? null;
 	}
 
 	/**
