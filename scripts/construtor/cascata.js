@@ -211,6 +211,16 @@ export const AJUSTES = [
 		}
 	},
 	{
+		porque: "deus que só aceita certas raças (Glórienn: elfos): trocar para outra raça tira a divindade e os poderes concedidos dela",
+		aplicar(e) {
+			const div = e.divindade && this.dados?.divindades.find((d) => d.nome === e.divindade);
+			if (!div?.apenasRacas || !this.impedimentoDivindade(div)) return;
+			e.divindade = "";
+			e.poderesConcedidos = [];
+			e.fundamentalista = false;
+		}
+	},
+	{
 		porque: "deuses menores não têm devotos fundamentalistas (sai o fundamentalismo e o poder concedido extra)",
 		aplicar(e) {
 			if (!e.fundamentalista || !e.divindade || this.podeSerFundamentalista()) return;

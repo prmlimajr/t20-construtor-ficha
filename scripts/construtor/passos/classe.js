@@ -96,7 +96,7 @@ export class Tela {
 					? `${conj.tipo === "arc" ? "Arcanas" : "Divinas"} — ${conj.quantidade} magias de 1º círculo${conj.escolas ? ` de ${conj.escolas} escolas à sua escolha` : ""}`
 					: null,
 				devocao: r.devocao?.obrigatoria
-					? `Devoto obrigatório${r.devocao.divindades ? ` (${r.devocao.divindades.join(", ")})` : ""}${r.devocao.alternativa ? `, ou ${r.devocao.alternativa.nome}` : ""}`
+					? `Devoto obrigatório${r.devocao.divindades ? ` (${r.devocao.divindades.join(", ")})` : r.devocao.exceto ? ` (exceto ${r.devocao.exceto.join(", ")})` : ""}${r.devocao.alternativa ? `, ou ${r.devocao.alternativa.nome}` : ""}`
 					: null,
 				descricao: await this.html(c.uuid, c.system.description?.value),
 				habilidades,

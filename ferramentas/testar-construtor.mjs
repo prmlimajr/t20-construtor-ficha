@@ -1061,7 +1061,7 @@ if (sup) {
 		ctx = await w.ctxDevocao();
 		conferir(ctx.info.fundamentalista && ctx.info.podeSerFundamentalista && w.poderesConcedidosPermitidos() === 2, "fundamentalista de deus maior: permitido, com o poder extra");
 		conferir(/oferecê-la a qualquer pessoa/.test(ctx.info.fundamentalismo), "fundamentalista de Khalmyr: o texto do fundamentalismo dele aparece");
-		conferir(dados.divindades.filter((d) => !d.menor).every((d) => d.fundamentalismo), "todos os deuses maiores têm o texto do fundamentalismo");
+		conferir(dados.divindades.filter((d) => !d.menor && !d.caido).every((d) => d.fundamentalismo), "todos os deuses maiores têm o texto do fundamentalismo");
 		console.log("  ✓ devoção: Centelha Mágica com a magia; fundamentalista de deus maior");
 	}
 	if (sup) {
@@ -1113,6 +1113,55 @@ if (sup) {
 		"Ribeirinho Diminuto: Pequeno, deslocamento 6m e natação igual ao terrestre");
 	const devotos = dados.divindades.filter((d) => d.devotos?.racas?.includes("Drigg")).map((d) => d.nome).sort().join(", ");
 	conferir(devotos === "Allihanna, Hyninn, Megalokk, Oceano", `devotos (deuses maiores): ${devotos}`);
+}
+
+/* ---------- Deuses caídos: Glórienn, Keenn, Ragnar e Tauron ---------- */
+{
+	console.log("\nDeuses caídos:");
+	const dados = await dadosCom({});
+	const caidos = dados.divindades.filter((d) => d.caido);
+	conferir(caidos.map((d) => d.nome).join(", ") === "Glórienn, Keenn, Ragnar, Tauron", `quatro deuses caídos (${caidos.map((d) => d.nome).join(", ")})`);
+	const doc = (n) => dados.poderesPorNome.get(n.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase());
+	const faltam = caidos.flatMap((d) => d.poderes).filter((n) => doc(n)?.system?.tipo !== "concedido");
+	conferir(!faltam.length, `todos os poderes concedidos existem (faltam: ${faltam.join(", ") || "nenhum"})`);
+	conferir(caidos.every((d) => d.descricao && d.crencas && d.simbolo && d.energia && d.arma && d.devotosTexto && d.obrigacoes), "todos com a ficha completa");
+	conferir(!dados.regrasPoderesClasse["Linhagem Abençoada Básica"].opcoes.some((o) => caidos.some((d) => d.nome === o.valor)), "Linhagem Abençoada: só deuses maiores");
+	const novos = dados.poderes.filter((p) => p.substituto && caidos.some((d) => d.nome === p.system?.subtipo));
+	conferir(novos.length === 13, `13 poderes novos (${novos.length})`);
+	const mud = (n) => doc(n).effects.flatMap((e) => e.system.changes);
+	conferir(mud("Desprezar Cura").length === 5 && mud("Desprezar Cura").every((c) => c.value === "1 + @patamar") && doc("Desprezar Cura").effects[0].transfer, "Desprezar Cura: 2 no iniciante, +1 por patamar");
+	conferir(doc("Aura Bélica").system.resistencia?.atributo === "car" && doc("Toque da Ruína").system.rolls[0].parts[0][0] === "2d12", "Aura Bélica: CD Car; Toque da Ruína: 2d12");
+
+	const raca = (n) => dados.racas.find((r) => r.name === n);
+	const classe = (n) => dados.classes.find((x) => x.name === n);
+	const w = new ConstrutorFicha(ator("Caidos"));
+	await w._prepareContext();
+	w.render = () => {};
+	w.definirCampo("raca", raca("Elfo").uuid);
+	w.definirCampo("classe", classe("Guerreiro").uuid);
+	w.definirCampo("devoto", true);
+	w.definirCampo("divindade", "Glórienn");
+	w.definirCampo("poderesConcedidos", ["Vingança Élfica"]);
+	let ctx = await w.ctxDevocao();
+	conferir(ctx.gruposDivindades.map((g) => `${g.titulo} ${g.divindades.length}`).join(", ") === "O Panteão 20, Deuses Caídos 4", `grupos: ${ctx.gruposDivindades.map((g) => `${g.titulo} ${g.divindades.length}`).join(", ")}`);
+	conferir(ctx.info.nome === "Glórienn" && ctx.info.poderes.length === 5 && !ctx.info.impedimento, "elfo pode seguir Glórienn, com os 5 poderes");
+	const plano = w.plano();
+	conferir(plano.divindade === "Glórienn" && plano.gruposPoderes.flatMap((g) => g.poderes).some((p) => p.name === "Vingança Élfica"), "a divindade e o poder vão para a ficha");
+	w.definirCampo("raca", raca("Elfo-do-Gelo").uuid);
+	conferir(w.estado.divindade === "Glórienn", "elfo-do-gelo também é elfo: a devoção continua");
+	w.definirCampo("raca", raca("Humano").uuid);
+	conferir(!w.estado.divindade && !w.estado.poderesConcedidos.length, "trocar para humano tira Glórienn e o poder dela");
+	ctx = await w.ctxDevocao();
+	const bloqueados = ctx.divindades.filter((d) => d.bloqueado).map((d) => d.nome).join(", ");
+	conferir(bloqueados === "Glórienn", `humano guerreiro: só Glórienn bloqueada (${bloqueados})`);
+	w.definirCampo("classe", classe("Paladino").uuid);
+	conferir(["Tauron"].every((n) => !w.impedimentoDivindade(caidos.find((d) => d.nome === n))) && w.impedimentoDivindade(caidos.find((d) => d.nome === "Keenn")), "paladino: pode seguir Tauron, não Keenn");
+	w.definirCampo("classe", classe("Cruzado").uuid);
+	const vetados = dados.divindades.filter((d) => w.impedimentoDivindade(d)).map((d) => d.nome).join(", ");
+	conferir(vetados === "Lena, Marah, Sszzaas, Wynna, Glórienn", `cruzado humano: como o clérigo, menos os quatro do texto da classe (e Glórienn, só para elfos): ${vetados}`);
+	w.definirCampo("raca", raca("Elfo").uuid);
+	conferir(caidos.every((d) => !w.impedimentoDivindade(d)), "cruzado elfo: pode seguir os quatro deuses caídos");
+	console.log("  ✓ 4 deuses e 13 poderes; Glórienn só para elfos; Tauron para paladinos");
 }
 
 /* ---------- Khelk'kar: raça nova do construtor (monstro Grande, ferrão e pinças) ---------- */

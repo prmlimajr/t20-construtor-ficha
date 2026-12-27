@@ -209,7 +209,8 @@ async function carregar() {
 		regrasClasses: { ...regrasClasses, ...sup.regrasClasses },
 		origens: [...(origens.origens ?? []), ...(sup.origensMundanas ?? []), ...ORIGENS_DO_CONSTRUTOR],
 		origensRegionais: comOrigensDoConstrutor(sup.origensRegionais ?? regionais.origens ?? [], doConstrutor),
-		divindades: sup.divindades ?? divindades.divindades ?? [],
+		// os deuses caídos vêm à parte: não entram nas escolhas de "deus maior" (Linhagem Abençoada)
+		divindades: [...(sup.divindades ?? divindades.divindades ?? []), ...(divindades.caidos ?? []).map((d) => ({ ...d, caido: true }))],
 		/** Conteúdo vindo dos Suplementos de Arton: uuid → nome do compêndio. */
 		fonteSuplemento: sup.fonte,
 		suplementoLigado: sup.ligado,
@@ -345,6 +346,17 @@ const escolhido = (deus, beneficio, extra = {}) => ({
 	img: "icons/magic/holy/angel-wings-gray.webp",
 	descricao: `<p><em>Escolhido dos Deuses.</em> Escolha um deus maior. Você recebe os traços de aparência e o benefício listado para o deus que o escolheu.</p>${beneficio}<p><em>Pré-requisito:</em> origem Criação dos Deuses ou ter prestado um serviço de grande importância que tenha atraído a atenção do deus escolhido.</p>`,
 	...extra
+});
+
+/** Ícones dos poderes concedidos do sistema (concedidos-guerra.webp…). */
+const ICONES_CONCEDIDOS = "systems/tormenta20/icons/poderes";
+const UPGRADE = "icons/svg/upgrade.svg";
+/** Armas da Esgrima do Povo Ancestral (Glórienn). */
+const ARMAS_ANCESTRAIS = ["Espada curta", "Espada longa", "Florete"];
+/** Poder concedido de um deus caído (data/divindades.json → "caidos"; deuses-antigos.pdf, p. 12-14). */
+const concedidoCaido = (deus, icone, nome, descricao, extra = {}) => ({
+	nome, tipo: "concedido", subtipo: deus, img: `${ICONES_CONCEDIDOS}/${icone}.webp`,
+	descricao: `<p>${descricao}</p>`, ...extra
 });
 
 /** Vulnerabilidade a um tipo de dano (marcas do Gêmeo do Trovão e do Senhor das Chamas). */
@@ -1680,6 +1692,62 @@ const PODERES_DO_CONSTRUTOR = [
 		...extra
 	})),
 	// Poder concedido de Allihanna e Megalokk (livro básico: funciona sem o suplemento)
+	// ---------- Deuses caídos: Glórienn, Keenn, Ragnar e Tauron (deuses-antigos.pdf, p. 12-14) ----------
+	// a proficiência com arco longo e a arma preferida ficam no texto
+	concedidoCaido("Glórienn", "concedidos", "Arquearia de Outrora", "Você recebe proficiência em arco longo. Além disso, você considera todos os arcos como armas preferidas de Glórienn e, se tiver a habilidade Golpe Divino, pode usá-la em ataques à distância com arcos."),
+	concedidoCaido("Glórienn", "concedidos", "Beleza Protetora", "Quando faz um teste de resistência ou de perícia para resistir a uma manobra de combate, você pode gastar 1 PM para somar o seu Carisma nesse teste.", {
+		efeitos: () => [efeitoAoUsar("Beleza Protetora", UPGRADE, [["roll", "@car"]], { tipos: ["skill"], custo: 1, nomes: ["Fortitude", "Reflexos", "Vontade", "Luta"], descricao: "Teste de resistência, ou de perícia para resistir a uma manobra de combate: soma o Carisma." })]
+	}),
+	concedidoCaido("Glórienn", "concedidos", "Esgrima do Povo Ancestral", "Você pode usar sua Destreza em vez de Força nos testes de ataque e rolagens de dano com espadas curtas, espadas longas e floretes. Se tiver Acuidade com Arma, em vez disso você recebe +1 em testes de ataque e rolagens de dano com estas armas.", {
+		// duas opções ao atacar com essas armas: o jogador marca a que vale para ele (com ou sem Acuidade com Arma)
+		efeitos: () => [
+			efeitoAoUsar("Esgrima do Povo Ancestral: Destreza", UPGRADE, [["atributoAtq", "des", "override"], ["atributoDano", "des", "override"]], { tipos: [], nomes: ARMAS_ANCESTRAIS, descricao: "Sem Acuidade com Arma: Destreza no lugar de Força no ataque e no dano." }),
+			efeitoAoUsar("Esgrima do Povo Ancestral: com Acuidade", UPGRADE, [["ataque", 1], ["dano", 1]], { tipos: [], nomes: ARMAS_ANCESTRAIS, descricao: "Só para quem tem Acuidade com Arma: +1 no ataque e no dano." })
+		]
+	}),
+	concedidoCaido("Glórienn", "concedidos", "Vingança Élfica", "Você recebe +1d6 em rolagens de dano contra goblinoides (goblins, hobgoblins e bugbears) e duyshidakk.", {
+		efeitos: () => [efeitoAoUsar("Vingança Élfica: contra goblinoides", UPGRADE, [["dano", "1d6"]], { tipos: ["attack", "spell"] })]
+	}),
+	concedidoCaido("Keenn", "concedidos-guerra", "Aura Bélica", "Você pode gastar 2 PM para gerar uma aura belicosa com 9m de raio e que dura até o fim da cena. Cada criatura que entrar na aura ou começar seu próprio turno dentro dela deve fazer um teste de Vontade (CD Car; criaturas com algum código de não violência, como devotos de Lena e Marah, recebem +5). Se falhar, deve fazer ao menos uma ação hostil, se puder, contra a criatura com quem tiver a categoria de atitude mais baixa (em caso de empate, a mais próxima entre elas). Uma criatura que passe no teste de Vontade percebe o que aconteceu e fica imune a este poder por um dia. Efeito Mágico.", {
+		ativacao: ativacao("", 2), duracao: NA_CENA, area: "9m de raio", resistencia: { atributo: "car", txt: "Vontade anula" }
+	}),
+	concedidoCaido("Keenn", "concedidos-guerra", "Cura Desafiadora", "Em seu apreço por violência pura, Keenn despreza poderes de cura. Devotos que usam tais magias o fazem desafiando abertamente a vontade de seu deus. Quando lança uma magia de cura, você pode gastar +2 PM para que isso não viole suas Obrigações &amp; Restrições.", {
+		efeitos: () => [efeitoAoUsar("Cura Desafiadora", UPGRADE, [], { tipos: ["spell"], custo: 2, descricao: "Magia de cura: +2 PM para não violar as Obrigações & Restrições de Keenn." })]
+	}),
+	concedidoCaido("Keenn", "concedidos-guerra", "Desprezar Cura", "Você recebe +2 em testes de ataque e rolagens de dano com armas e redução de dano 2. Esses valores aumentam em +1 para cada patamar além de iniciante. Entretanto, você não recupera pontos de vida por nenhum efeito, exceto descanso.", {
+		// 2 no patamar iniciante, +1 por patamar seguinte
+		efeitos: (img) => [efeitoSomar("Desprezar Cura", img, [
+			...["ataque.cac", "ataque.ad", "dano.cac", "dano.ad"].map((k) => [`system.modificadores.${k}`, "1 + @patamar"]),
+			["system.tracos.resistencias.dano.bonus", "1 + @patamar"]
+		])]
+	}),
+	concedidoCaido("Keenn", "concedidos-guerra", "Sede de Batalha", "Se estiver em combate, você ganha 1 PM temporário no início de cada um de seus turnos. A cada cena, você pode ganhar um número máximo de pontos de mana com este poder igual ao seu nível. Para este poder, um “combate” é qualquer situação de violência real. Atacar um aliado em uma luta controlada não é um “combate”. Massacrar plebeus indefesos, sim."),
+	concedidoCaido("Ragnar", "concedidos-trevas", "Arma de Morte", "Você pode gastar 1 PM para imbuir uma arma que estiver empunhando com energia sombria até o fim da cena. A arma causa +2 pontos de dano de trevas. Sempre que você reduzir um inimigo a 0 PV ou menos com a arma, esse bônus aumenta em +1 (aumento máximo limitado por sua Força). Efeito Mágico.", {
+		ativacao: ativacao("", 1), duracao: NA_CENA,
+		// o +2 vem do efeito aplicado ao usar; o aumento é uma opção ao atacar (quantas vezes, até a Força)
+		efeitos: (img) => [
+			efeitoAplicavel("Arma de Morte", img, [["system.modificadores.dano.cac", 2], ["system.modificadores.dano.ad", 2]]),
+			efeitoAoUsar("Arma de Morte: inimigos reduzidos a 0 PV", UPGRADE, [["dano", 1]], { aumenta: true, descricao: "+1 por inimigo reduzido a 0 PV com a arma nesta cena (no máximo, sua Força)." })
+		]
+	}),
+	concedidoCaido("Ragnar", "concedidos-trevas", "Toque da Ruína", "Você pode gastar 1 PM e uma ação padrão para causar 2d12 pontos de dano de trevas em uma criatura ou objeto em alcance de toque (Fort CD Sab reduz à metade). Um alvo reduzido a 0 PV ou menos vira pó e você recebe PV temporários em valor igual ao dano causado. Você pode aprender <em>Desintegrar</em> como uma magia divina. Se fizer isso, o custo dela diminui em –1 PM. Efeito Mágico.", {
+		ativacao: ativacao("action", 1), alcance: "touch", resistencia: { atributo: "sab", txt: "Fortitude reduz à metade" },
+		rolls: [{ name: "Dano", key: "dano0", type: "dano", parts: [["2d12", "trevas", ""]], versatil: "", adaptavel: "" }],
+		efeitos: () => [efeitoAoUsar("Toque da Ruína: –1 PM", UPGRADE, [], { tipos: [], custo: -1, nomes: ["Desintegrar"] })]
+	}),
+	concedidoCaido("Tauron", "concedidos-guerra", "Legião Tapistana", "Você pode gastar uma ação completa e 2 PM para invocar 1d4+1 legionários em espaços desocupados em alcance curto. Você pode gastar uma ação de movimento para fazer os legionários andarem (deslocamento 6m). Cada legionário fornece um bônus cumulativo de +2 na Defesa de um aliado adjacente. Cada vez que um ataque contra uma criatura defendida por um legionário erra, um dos legionários defendendo essa criatura desaparece. Os legionários têm For 3, Des 0, Defesa 19, 1 PV e falham automaticamente em qualquer teste de resistência ou oposto. Eles desaparecem quando morrem ou no fim da cena. Os legionários não agem sem receber uma ordem. Usos criativos para capangas fora de combate ficam a critério do mestre. Efeito Mágico.", {
+		ativacao: ativacao("full", 2), duracao: NA_CENA, alcance: "short",
+		rolls: [{ name: "Legionários", key: "formula0", type: "formula", parts: [["1d4+1", "", ""]], versatil: "", adaptavel: "" }],
+		efeitos: (img) => [efeitoAplicavel("Legião Tapistana: defendido por 1 legionário", img, [["system.attributes.defesa.bonus", 2]])]
+	}),
+	concedidoCaido("Tauron", "concedidos-guerra", "Músculos Divinos", "Você pode gastar 1 PM para receber +2 em Força por uma rodada.", {
+		ativacao: ativacao("", 1), duracao: { value: 1, units: "round", special: "" },
+		efeitos: (img) => [efeitoAplicavel("Músculos Divinos", img, [["system.atributos.for.bonus", 2]])]
+	}),
+	concedidoCaido("Tauron", "concedidos-guerra", "Proteger os Fracos", "Você pode gastar 2 PM para fornecer +2 na Defesa e em testes de resistência de um aliado em alcance curto até o fim da cena, ou até você usar esta habilidade novamente em outro aliado, o que acontecer primeiro.", {
+		ativacao: ativacao("", 2), duracao: NA_CENA, alcance: "short",
+		efeitos: (img) => [efeitoAplicavel("Proteger os Fracos", img, [["system.attributes.defesa.bonus", 2], ["system.modificadores.pericias.resistencia", 2]])]
+	}),
 	{
 		nome: "Canção da Pedra",
 		tipo: "concedido", subtipo: "Allihanna, Megalokk",
@@ -1937,6 +2005,8 @@ export function poderesSubstitutos(sup) {
 				...(x.ativacao ? { ativacao: x.ativacao } : {}),
 				...(x.duracao ? { duracao: x.duracao } : {}),
 				...(x.alcance ? { alcance: x.alcance } : {}),
+				...(x.area ? { area: x.area } : {}),
+				...(x.resistencia ? { resistencia: { pericia: "", atributo: "sab", bonus: 0, txt: "", ...x.resistencia } } : {}),
 				...(x.rolls ? { rolls: x.rolls } : {}),
 				...(x.rolltags ? { rolltags: [...x.rolltags] } : {})
 			}

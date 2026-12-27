@@ -873,14 +873,18 @@ export class ModeloConstrutor {
 
 	/**
 	 * Motivo pelo qual o personagem não pode ser devoto da divindade (null = pode).
-	 * Só as listas fixas de algumas classes restringem (Druida e Paladino, em classes.json).
-	 * A lista de devotos de cada deus (raças e classes) é apenas informativa: não bloqueia.
+	 * Só as regras de algumas classes restringem (classes.json: "divindades", as permitidas, no Druida e no
+	 * Paladino; "exceto", as proibidas, no Cruzado).
+	 * A lista de devotos de cada deus (raças e classes) é apenas informativa: não bloqueia. A exceção é
+	 * o deus com "apenasRacas" (Glórienn: só elfos).
 	 */
 	impedimentoDivindade(d) {
+		if (d.apenasRacas && this.raca && !d.apenasRacas.racas.includes(this.raca.name)) return d.apenasRacas.motivo;
 		const r = this.regrasClasse;
 		if (r?.devocao?.divindades && !r.devocao.divindades.includes(d.nome)) {
 			return `${this.classe?.name}s só podem ser devotos de ${r.devocao.divindades.join(", ")}.`;
 		}
+		if (r?.devocao?.exceto?.includes(d.nome)) return `${this.classe?.name}s não podem ser devotos de ${r.devocao.exceto.join(", ")}.`;
 		return null;
 	}
 

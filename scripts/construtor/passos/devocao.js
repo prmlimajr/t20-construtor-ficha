@@ -43,13 +43,14 @@ export class Tela {
 		const devoto = this.ehDevoto;
 		const divindades = this.dados.divindades.map((d) => {
 			const impedimento = this.impedimentoDivindade(d);
-			return { nome: d.nome, titulo: d.titulo, menor: !!d.menor, selecionado: d.nome === e.divindade, bloqueado: !!impedimento, impedimento };
+			return { nome: d.nome, titulo: d.titulo, menor: !!d.menor, caido: !!d.caido, selecionado: d.nome === e.divindade, bloqueado: !!impedimento, impedimento };
 		});
 		// mostra primeiro as permitidas
 		divindades.sort((a, b) => Number(a.bloqueado) - Number(b.bloqueado));
-		// O Panteão (os 20 deuses maiores) e, se houver, os deuses menores dos suplementos
+		// O Panteão (os 20 deuses maiores), os deuses caídos e, se houver, os deuses menores dos suplementos
 		const gruposDivindades = [
-			{ titulo: "O Panteão", divindades: divindades.filter((d) => !d.menor) },
+			{ titulo: "O Panteão", divindades: divindades.filter((d) => !d.menor && !d.caido) },
+			{ titulo: "Deuses Caídos", divindades: divindades.filter((d) => d.caido) },
 			{ titulo: "Deuses Menores", divindades: divindades.filter((d) => d.menor) }
 		].filter((g) => g.divindades.length);
 		let info = null;
@@ -85,7 +86,8 @@ export class Tela {
 				fundamentalismo: div.fundamentalismo ?? ""
 			};
 		}
-		const lista = r?.devocao?.divindades ? ` de ${r.devocao.divindades.join(", ")}` : "";
+		const lista = r?.devocao?.divindades ? ` de ${r.devocao.divindades.join(", ")}`
+			: r?.devocao?.exceto ? ` de um deus (exceto ${r.devocao.exceto.join(", ")})` : "";
 		return {
 			obrigatoria: obrig,
 			motivo: obrig ? `${this.classe.name}s precisam ser devotos${lista}.` : null,

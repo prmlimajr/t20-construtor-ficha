@@ -1,5 +1,5 @@
 {
-  "_comentario": "Deuses do Panteão (T20 Jogo do Ano, p. 96-105). 'poderes' usa os nomes do compêndio tormenta20.poderes (o livro chama 'Inimigo das Trevas' de 'Inimigo de Tenebra', 'Tradição de Samurai' de 'Tradição de Lin-Wu' e 'Tropas Goblinóides' de 'Tropas Duyshidakk'). Regra: para ser devoto, a raça OU a classe deve estar em 'devotos'; humanos e clérigos podem ser devotos de qualquer divindade. 'devotos' vazio = qualquer um. Conteúdo de Tormenta20 protegido por direitos autorais da Jambô Editora. Uso pessoal: não compartilhe nem redistribua.",
+  "_comentario": "Deuses do Panteão (T20 Jogo do Ano, p. 96-105). 'poderes' usa os nomes do compêndio tormenta20.poderes (o livro chama 'Inimigo das Trevas' de 'Inimigo de Tenebra', 'Tradição de Samurai' de 'Tradição de Lin-Wu' e 'Tropas Goblinóides' de 'Tropas Duyshidakk'). Regra: para ser devoto, a raça OU a classe deve estar em 'devotos'; humanos e clérigos podem ser devotos de qualquer divindade. 'devotos' vazio = qualquer um. 'caidos': deuses que já fizeram parte do Panteão (deuses-antigos.pdf, p. 12-14), à parte porque não contam como deuses maiores nas escolhas que pedem um; 'apenasRacas' restringe os devotos de verdade (Glórienn: só elfos e quem é considerado elfo). Conteúdo de Tormenta20 protegido por direitos autorais da Jambô Editora. Uso pessoal: não compartilhe nem redistribua.",
   "divindades": [
     {
       "nome": "Aharadak",
@@ -596,6 +596,138 @@
       ],
       "obrigacoes": "Assim como a magia jamais deva ser negada para quem a busca, devotos de Wynna devem praticar a bondade e a generosidade de sua deusa, jamais recusando um pedido de ajuda de alguém inocente. Além disso, devotos de Wynna são proibidos de matar seres mágicos (elfos, qareen, sílfides e outros a critério do mestre) e conjuradores arcanos.",
       "fundamentalismo": "Jamais impede a execução de uma magia, nem promove seu cancelamento, de aliados ou inimigos. É proibido de usar Dissipar Magia, Campo Antimagia e similares (mas ainda pode interromper suas próprias magias sustentadas)."
+    }
+  ],
+  "caidos": [
+    {
+      "nome": "Glórienn",
+      "titulo": "A Deusa dos Elfos",
+      "descricao": "Glórienn é a deusa dos elfos. Diz-se que suas mãos trouxeram este povo a Arton em embarcações mágicas, antes mesmo da existência de quaisquer outros humanoides. Quando a cidade-estado Lenórienn ainda se erguia majestosa, a deusa era amplamente cultuada. Contudo, após a humilhação e quase aniquilação do povo élfico nas mãos dos goblinoides, muitos fiéis a abandonaram, culpando-a por falhar em evitar a tragédia. Antigas gravuras representam Glórienn como uma deslumbrante elfa de cabelos púrpuras; hoje, qualquer representação da deusa ressalta sua tristeza e suas lágrimas.",
+      "crencas": "Os elfos são a raça mais antiga e perfeita de Arton. São aquilo que os humanos sonham ser. Glórienn deve ser admirada e venerada por sua obra, não rejeitada por aqueles de pouca fé.",
+      "simbolo": "Arco e flecha dourados.",
+      "energia": "Positiva",
+      "arma": "Florete",
+      "devotosTexto": "Elfos, apenas.",
+      "devotos": {
+        "racas": [
+          "Elfo"
+        ]
+      },
+      "apenasRacas": {
+        "racas": [
+          "Elfo",
+          "Elfo-do-Mar",
+          "Elfo-do-Gelo",
+          "Meio-Elfo"
+        ],
+        "motivo": "Apenas elfos podem ser devotos de Glórienn."
+      },
+      "poderes": [
+        "Arquearia de Outrora",
+        "Beleza Protetora",
+        "Centelha Mágica",
+        "Esgrima do Povo Ancestral",
+        "Vingança Élfica"
+      ],
+      "obrigacoes": "Apenas elfos podem ser devotos de Glórienn (esta é uma exceção para a regra de que todos os deuses aceitam devotos humanos). Um devoto de Glórienn é também proibido de matar elfos, recusar ajudar elfos, e recusar missões para resgatar ou proteger relíquias élficas."
+    },
+    {
+      "nome": "Keenn",
+      "titulo": "O Deus da Guerra",
+      "descricao": "O violento Deus da Guerra, responsável por semear e fomentar diversos conflitos e batalhas sangrentas ao longo da história de Arton. Apesar de sua natureza destrutiva, é uma divindade popular, invocada por soldados, mercenários e guerreiros — e por diversas pessoas que querem destruir um inimigo. Existe apenas uma certeza sobre Keenn — ele quer destruição. Quanto mais uma guerra se prolonga, quanto mais pessoas morrem em batalha, maior seu poder. Dizem que, em tempos de paz, Keenn caminha sobre Arton sussurrando intrigas entre reinos vizinhos e incitando novos conflitos. De fato, seus clérigos atuam como conselheiros em muitas nações, instigando regentes a resolver suas diferenças através da força.",
+      "crencas": "Reverenciar a guerra, pois a paz é para os fracos e covardes — apenas em batalhas podemos provar nosso valor. Nunca oferecer ou aceitar rendição e jamais demonstrar fraqueza ou temor. Persistir por meio de agressividade e conflito.",
+      "simbolo": "Escudo cruzado por uma espada longa, um martelo de guerra e um machado de batalha.",
+      "energia": "Negativa",
+      "arma": "Machado de batalha",
+      "devotosTexto": "Anões, minotauros, bárbaros, guerreiros, lutadores, nobres.",
+      "devotos": {
+        "racas": [
+          "Anão",
+          "Minotauro"
+        ],
+        "classes": [
+          "Bárbaro",
+          "Guerreiro",
+          "Lutador",
+          "Nobre"
+        ]
+      },
+      "poderes": [
+        "Aura Bélica",
+        "Coragem Total",
+        "Cura Desafiadora",
+        "Desprezar Cura",
+        "Fúria Divina",
+        "Sede de Batalha"
+      ],
+      "obrigacoes": "Devotos de Keenn não podem se negar a participar de uma luta ou impedir que ela aconteça. Também são proibidos de fugir de qualquer batalha — quando derrotados, aceitam a morte ou captura, mas nunca recuam. Por fim, nunca podem lançar magias de cura."
+    },
+    {
+      "nome": "Ragnar",
+      "titulo": "O Deus da Morte dos Goblinoides",
+      "descricao": "Antigo deus menor dos bugbears, Ragnar ascendeu como Deus da Morte dos Goblinoides após Tillian e o Terceiro serem expulsos do Panteão, e após a vitória da Aliança Negra em Lamnor tornou-se a principal divindade entre estes povos. O objetivo de Ragnar é dizimar os humanos, elfos e anões para vingar-se dos milênios de humilhação que estas raças impuseram aos seus goblinoides. Através de seu arauto, Thwor Khoshkothruk, a influência de Ragnar cresce a cada novo território conquistado. Essa, contudo, é a crença dos povos goblinoides. Para os humanos, este posto pertence a Leen, a quem se devotam quanto aos domínios da morte, sem qualquer ligação com Thwor e as profecias que o tangenciam. Mesmo que sejam tratadas como divindades diferentes, Ragnar e Leen ocupam o mesmo papel e posição no Panteão, afinal, ainda são o mesmo deus.",
+      "crencas": "Promover a morte cruel e absoluta. Impedir o desenvolvimento e perpetuar a brutalidade. Jamais negar a alguém o direito de uma morte definitiva. Devotar-se à ideia de que a vida é uma ilusão, um pesadelo, sendo a morte o verdadeiro despertar. Destruir os elfos, humanos e anões.",
+      "simbolo": "Um círculo branco eclipsado por um círculo negro.",
+      "energia": "Negativa",
+      "arma": "Maça",
+      "devotosTexto": "Bugbears, goblins, hobgoblins, ogros, orcs, bárbaros, caçadores, guerreiros, ladinos.",
+      "devotos": {
+        "racas": [
+          "Bugbear",
+          "Goblin",
+          "Hobgoblin",
+          "Ogro",
+          "Orc"
+        ],
+        "classes": [
+          "Bárbaro",
+          "Caçador",
+          "Guerreiro",
+          "Ladino"
+        ]
+      },
+      "poderes": [
+        "Arma de Morte",
+        "Carícia Sombria",
+        "Fúria Divina",
+        "Olhar Amedrontador",
+        "Rejeição Divina",
+        "Toque da Ruína"
+      ],
+      "obrigacoes": "Devotos de Ragnar não podem agir contra a morte; principalmente de elfos, humanos e anões, os maiores inimigos da Aliança Negra. Por conta disso, nunca podem causar dano não letal. Além disso, devotos especialmente malignos de Ragnar devem sacrificar uma vítima élfica, humana ou anã a seu deus todos os meses (não permitido para jogadores)."
+    },
+    {
+      "nome": "Tauron",
+      "titulo": "O Deus da Força",
+      "descricao": "O Deus da Força é também o patrono dos minotauros. Corajoso e orgulhoso, Tauron representa dois conceitos que, à primeira vista, parecem opostos: a dominação dos fortes sobre os fracos e a proteção dos fracos pelos fortes.",
+      "crencas": "Venerar a força, a coragem e a determinação. Dominar os seres mansos e dóceis do mundo e exigir seu tributo e servidão, mas também protegê-los — com sua vida, se necessário.",
+      "simbolo": "Uma cabeça de touro em chamas.",
+      "energia": "Qualquer",
+      "arma": "Machado de guerra",
+      "devotosTexto": "Anões, elfos, medusas, minotauros, cavaleiros, guerreiros, lutadores, paladinos.",
+      "devotos": {
+        "racas": [
+          "Anão",
+          "Elfo",
+          "Medusa",
+          "Minotauro"
+        ],
+        "classes": [
+          "Cavaleiro",
+          "Guerreiro",
+          "Lutador",
+          "Paladino"
+        ]
+      },
+      "poderes": [
+        "Coragem Total",
+        "Fúria Divina",
+        "Legião Tapistana",
+        "Músculos Divinos",
+        "Proteger os Fracos",
+        "Sangue de Ferro"
+      ],
+      "obrigacoes": "Devotos de Tauron devem demonstrar coragem e honra em combate, jamais lutando contra um oponente em desvantagem numérica (não pode se beneficiar do bônus de flanquear) ou incapaz de lutar. Também não podem usar armas de ataque à distância e habilidades ofensivas com alcance maior que toque. Além disso, devem sempre manter sua palavra e nunca recusar um pedido de ajuda de uma criatura mais fraca (com ND igual ou inferior à metade do ND do próprio devoto). Em regiões mais distantes de Arton, há outra obrigação para devotos de Tauron: encontrar e adotar uma criatura mais fraca (veja acima) e protegê-la pelo resto da vida ou até que ela supere sua força. O devoto jamais deve aceitar qualquer ajuda do seu protegido, assim como deve ser honrado e respeitado por ele."
     }
   ]
 }

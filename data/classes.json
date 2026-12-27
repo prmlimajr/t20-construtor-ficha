@@ -165,7 +165,7 @@
     "proficiencias": ["marcial", "pesada", "escudo"],
     "habilidades": ["Abençoado", "Código do Herói", "Golpe Divino"],
     "escolhas": [],
-    "devocao": { "obrigatoria": true, "poderes": 2, "divindades": ["Azgher", "Khalmyr", "Lena", "Lin-Wu", "Marah", "Tanna-Toh", "Thyatis", "Valkaria"], "alternativa": { "nome": "Paladino do Bem", "descricao": "Serve ao Bem como um todo, sem ser devoto de uma divindade específica. Não recebe poderes concedidos; em compensação, recebe Devoção Ampla (+2 PM por patamar).", "poder": "Devoção Ampla" } },
+    "devocao": { "obrigatoria": true, "poderes": 2, "divindades": ["Azgher", "Khalmyr", "Lena", "Lin-Wu", "Marah", "Tanna-Toh", "Thyatis", "Valkaria", "Tauron"], "alternativa": { "nome": "Paladino do Bem", "descricao": "Serve ao Bem como um todo, sem ser devoto de uma divindade específica. Não recebe poderes concedidos; em compensação, recebe Devoção Ampla (+2 PM por patamar).", "poder": "Devoção Ampla" } },
     "equipamentoExtra": []
   },
   "Capanga": {
@@ -187,7 +187,7 @@
     "habilidades": ["Devoto Fiel (Clérigo)", "Magias (Clérigo)", "Presente dos Deuses (Cruzado)"],
     "escolhas": [],
     "conjurador": { "tipo": "div", "quantidade": 3, "escolas": 0, "atributo": "sab" },
-    "devocao": { "obrigatoria": true, "poderes": 2, "divindades": ["Aharadak", "Allihanna", "Arsenal", "Azgher", "Hyninn", "Kallyadranoch", "Khalmyr", "Lin-Wu", "Megalokk", "Nimb", "Oceano", "Tanna-Toh", "Tenebra", "Thwor", "Thyatis", "Valkaria"] },
+    "devocao": { "obrigatoria": true, "poderes": 2, "exceto": ["Lena", "Marah", "Sszzaas", "Wynna"] },
     "equipamentoExtra": ["Símbolo Sagrado"]
   },
   "Comandante": {
