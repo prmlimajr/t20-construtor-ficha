@@ -25,8 +25,12 @@ export function categoriaPoder(poder) {
 	return PRINCIPAIS.find((c) => normalizar(c) === normalizar(sub)) ?? APELIDOS[normalizar(sub)] ?? comInicialMaiuscula(sub);
 }
 
-/** Ordem das categorias: as principais primeiro, depois as demais em ordem alfabética, "Outros" por último. */
+/** Ordem das categorias: as distinções e a Alma Livre do personagem e as principais primeiro, depois as demais em ordem alfabética, "Outros" por último. */
 export function compararCategorias(a, b) {
+	const doPersonagem = /^(Distinção|Alma Livre): /;
+	const da = doPersonagem.test(a);
+	const db = doPersonagem.test(b);
+	if (da !== db) return da ? -1 : 1;
 	const ia = PRINCIPAIS.indexOf(a);
 	const ib = PRINCIPAIS.indexOf(b);
 	if (ia >= 0 || ib >= 0) return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);

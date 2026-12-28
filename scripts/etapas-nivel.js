@@ -9,6 +9,7 @@ import { poderSelecionavel, fonteDe } from "./dados.js";
 import { MODULE_ID } from "./regras.js";
 import { lerFicha } from "./ficha-atual.js";
 import { poderRacialPermitido } from "./poderes-raciais.js";
+import { ID_ALMA_LIVRE } from "./alma-livre.js";
 import { poderDistincaoPermitido, ehPoderDeDistincao, distincaoDoPoder, marcasDeAdmissao, separarAdmissao, admissaoDoLivro } from "./distincoes.js";
 import { carregarDadosNivel } from "./dados-nivel.js";
 import {
@@ -117,6 +118,10 @@ export class EtapasNivel {
 		classe ??= opcoes.existentes.find((c) => c.inicial) ?? opcoes.existentes[0] ?? ficha.classes[0];
 		this.classeAlvo = classe.nova ? `nova:${classe.nome}` : classe.id;
 
+		// a marca escolhida agora na admissão já libera os poderes da distinção neste mesmo nível
+		const marcaEscolhida = this.dados.poderes.find((p) => p.uuid === this.selecoes[ID_ADMISSAO])?.name ?? null;
+		const temPoder = (nome) => nome === marcaEscolhida || ficha.temPoder(nome);
+
 		// poderes gerais de outras raças (ex.: Arma Amada (Anão) para um humano) não aparecem
 		const raca = this.actor.items.find((i) => i.type === "race")?.name ?? null;
 		const r = montarNivel({
@@ -132,7 +137,8 @@ export class EtapasNivel {
 			// "Poderes" do suplemento desligada: a marca foi posta na ficha pelo mestre)
 			selecionavel: (p) => (distincaoDoPoder(this.dados, p) || poderSelecionavel(this.dados, p))
 				&& poderRacialPermitido(this.dados, p, raca)
-				&& poderDistincaoPermitido(this.dados, p, (nome) => ficha.temPoder(nome)),
+				&& poderDistincaoPermitido(this.dados, p, temPoder),
+			classeAlmaLivre: this.selecoes[ID_ALMA_LIVRE] ?? null,
 			ehGeral: (p) => p.system?.tipo === "geral" || ehPoderDeDistincao(this.dados, p),
 			grupoGeral: (p) => {
 				const d = distincaoDoPoder(this.dados, p);
@@ -335,6 +341,7 @@ export class EtapasNivel {
 			titulo: a.titulo,
 			habilidade: a.habilidade,
 			jaTem: a.jaTem,
+			...(a.id === ID_ALMA_LIVRE ? { almaLivre: true } : {}),
 			opcoes: a.opcoes.map((o) => ({ valor: o, nome: o, selecionado: this.selecoes[a.id] === o })),
 			descricao: a.jaTem ? "" : await this.descricao(a.doc),
 			img: a.doc?.img
@@ -356,7 +363,8 @@ export class EtapasNivel {
 
 	async ctxPoder(nivel, classe) {
 		const lista = this.aba === "geral" ? nivel.poderesGerais : nivel.poderesClasse;
-		const visiveis = lista.filter((o) => o.disponivel || this.mostrarIndisponiveis);
+		// os poderes das distinções do personagem aparecem sempre, com o motivo quando falta o pré-requisito
+		const visiveis = lista.filter((o) => o.disponivel || this.mostrarIndisponiveis || (!o.jaTem && distincaoDoPoder(this.dados, o.doc)));
 		const todos = [...nivel.poderesClasse, ...nivel.poderesGerais];
 		const escolhida = todos.find((o) => o.doc.uuid === this.escolha) ?? null;
 		if (escolhida && !escolhida.disponivel) this.escolha = null;
@@ -593,6 +601,14 @@ export class EtapasNivel {
 	/** Tira a admissão em distinção escolhida neste nível. */
 	desmarcarDistincao() {
 		delete this.selecoes[ID_ADMISSAO];
+		this.#conferirPoder();
+	}
+
+	/** Tira o poder escolhido que saiu das listas (era da distinção cuja admissão foi desfeita ou trocada). */
+	#conferirPoder() {
+		if (!this.escolha) return;
+		const { nivel } = this.calcular();
+		if (nivel && !this.poderEscolhido(nivel)) this.escolher(null);
 	}
 
 	/** Admissão na distinção da marca (uuid). */
@@ -684,11 +700,13 @@ export class EtapasNivel {
 	selecionar(id, valor) {
 		// escolha opcional (admissão em distinção): clicar de novo na opção marcada desfaz
 		const { nivel: atual } = this.calcular();
-		if (atual?.escolhas?.find((e) => e.id === id)?.opcional && this.selecoes[id] === valor) {
+		if ([...(atual?.escolhas ?? []), ...(atual?.anotadas ?? [])].find((e) => e.id === id)?.opcional && this.selecoes[id] === valor) {
 			delete this.selecoes[id];
+			this.#conferirPoder();
 			return;
 		}
 		this.selecoes[id] = valor;
+		this.#conferirPoder();
 		// trocar uma opção (ex.: Caminho, Linhagem) tira as escolhas que dependiam da anterior
 		const { nivel } = this.calcular();
 		if (!nivel) return;

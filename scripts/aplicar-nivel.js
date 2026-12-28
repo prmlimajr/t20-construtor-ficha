@@ -124,6 +124,7 @@ export function podeDesfazer(actor) {
  *   anotadas: [{doc, texto}],              escolhas anotadas (terreno do Explorador…); atualiza o item se já existe
  *   valores: [{nome, para, modo}],         valores da tabela em habilidades que a ficha já tem
  *   poder: doc|null, anotacao,             poder escolhido e a anotação dele
+ *   almaLivre: "Guerreiro"|null,           o poder escolhido usa o direito da Alma Livre (classe dela)
  *   magias: [doc],                         magias novas
  *   escolasMagia: [chave]|null,            escolas de magia escolhidas agora (ficha sem as escolas gravadas)
  *   ajustes: {uuid: ajuste} }              escolhas internas dos poderes novos (deus da Linhagem Abençoada…)
@@ -138,7 +139,7 @@ export async function aplicarNivel(actor, plano) {
 
 	const n = plano.nivelPersonagem;
 	const itens = [];
-	const adicionar = (doc, { anotacao = "", valor = null, modo = null, corrigir = null } = {}) => {
+	const adicionar = (doc, { anotacao = "", valor = null, modo = null, corrigir = null, almaLivre = null } = {}) => {
 		const data = doCompendio(doc);
 		if (corrigir) corrigirFormulas(data, corrigir);
 		// escolha interna do poder (como no construtor): efeitos ajustados e a escolha anotada na descrição
@@ -157,6 +158,7 @@ export async function aplicarNivel(actor, plano) {
 		}
 		if (valor && modo === "anotacao") foundry.utils.setProperty(data, CAMPO_DESCRICAO, comValor(foundry.utils.getProperty(data, CAMPO_DESCRICAO), valor, n));
 		foundry.utils.setProperty(data, `flags.${MODULE_ID}.nivel`, n);
+		if (almaLivre) foundry.utils.setProperty(data, `flags.${MODULE_ID}.almaLivre`, almaLivre);
 		itens.push(data);
 	};
 
@@ -191,7 +193,7 @@ export async function aplicarNivel(actor, plano) {
 		}
 		else if (v.modo === "anotacao") alterar(item, CAMPO_DESCRICAO, comValor(valorAtual(item, CAMPO_DESCRICAO), v.para, n));
 	}
-	if (plano.poder) adicionar(plano.poder, { anotacao: plano.anotacao });
+	if (plano.poder) adicionar(plano.poder, { anotacao: plano.anotacao, almaLivre: plano.almaLivre });
 	for (const doc of plano.magias ?? []) {
 		const data = doCompendio(doc);
 		// prefixo do nível, como os poderes ("5 - Bola de Fogo")

@@ -74,9 +74,12 @@ export function marcasDeAdmissao(dados, poderes, permitido = () => true) {
 		.map((x) => x.p);
 }
 
-/** Poderes de distinção que entram na lista de poderes gerais (todos menos as marcas). */
+/**
+ * Poderes de distinção que entram na lista de poderes gerais (todos menos as marcas). O compêndio traz os
+ * do Dracomante Real com o tipo "ability".
+ */
 export function ehPoderDeDistincao(dados, poder) {
-	return !!distincaoDoPoder(dados, poder) && poder.type === "poder" && !ehMarca(poder) && ["geral", "distincao"].includes(poder.system?.tipo);
+	return !!distincaoDoPoder(dados, poder) && poder.type === "poder" && !ehMarca(poder) && ["geral", "distincao", "ability"].includes(poder.system?.tipo);
 }
 
 /**

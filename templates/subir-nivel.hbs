@@ -243,6 +243,7 @@
 					<button type="button" class="cf-chip {{#if selecionado}}selecionado{{/if}}" data-action="selecionar" data-id="{{../id}}" data-valor="{{valor}}">{{nome}}</button>
 					{{/each}}
 				</div>
+				{{#if almaLivre}}<p class="cf-nota">Você tem Alma Livre, mas a ficha não diz de qual classe. Escolha a classe para liberar os poderes dela (opcional neste nível; depois de gravada, não muda).</p>{{/if}}
 				<p class="cf-nota">{{#if jaTem}}A escolha é acrescentada à descrição de {{habilidade}}, que já está na ficha.{{else}}{{habilidade}} entra na ficha com a escolha anotada na descrição.{{/if}}</p>
 				{{#unless jaTem}}{{#if descricao}}
 				<details class="cf-poder">

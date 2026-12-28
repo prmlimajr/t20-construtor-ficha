@@ -254,7 +254,7 @@ export function paraEtapas(etapas, escolhas) {
 	if (pedida.startsWith("nova:") && calculo.classe.nome !== pedida.slice(5)) {
 		problemas.push(`${pedida.slice(5)} não pode ser escolhida como classe nova.`);
 	}
-	const { nivel } = calculo;
+	let { nivel } = calculo;
 
 	for (const [id, v] of Object.entries(escolhas.selecoes ?? {})) {
 		if (v?.texto !== undefined) {
@@ -266,6 +266,8 @@ export function paraEtapas(etapas, escolhas) {
 		if (op) etapas.selecoes[id] = op.doc.uuid;
 		else problemas.push(`A opção ${v?.nome} não está mais disponível${e ? ` em ${e.titulo}` : ""}.`);
 	}
+	// a admissão em distinção libera poderes neste mesmo nível: as listas são refeitas com as escolhas
+	nivel = etapas.calcular().nivel ?? nivel;
 	if (escolhas.poder) {
 		const op = [...nivel.poderesClasse, ...nivel.poderesGerais].find((o) => normalizar(o.nome) === normalizar(escolhas.poder));
 		if (!op) problemas.push(`O poder ${escolhas.poder} não está nas listas deste nível.`);

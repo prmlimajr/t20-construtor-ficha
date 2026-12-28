@@ -4,6 +4,7 @@
  */
 import { ATRIBUTOS, MODULE_ID, normalizar } from "./regras.js";
 import { ELEMENTOS } from "./afinidade.js";
+import { ehAlmaLivre } from "./alma-livre.js";
 
 /** Nome do poder ou magia sem o prefixo do construtor ("R - ", "1 - ", "12 - "…). */
 export function nomeBase(nome) {
@@ -88,6 +89,16 @@ export function lerFicha(actor, { regrasClasses = {}, variantes = {} } = {}) {
 		else afinidade.incompleta = true;
 	}
 
+	// Alma Livre: o nome e as anotações dizem a classe escolhida (ver alma-livre.js)
+	const itemAlma = poderes.find((p) => ehAlmaLivre(nomeBase(p.name)));
+	const almaLivre = itemAlma ? {
+		textos: [nomeBase(itemAlma.name).replace(/^alma livre/i, ""),
+			...[...String(itemAlma.system?.description?.value ?? "").matchAll(/Escolha \((?:construtor|\d+º nível)\):(?:\s*<\/strong>)?([^<]*)/g)].map((x) => x[1])]
+	} : null;
+	/** Poderes de classe da ficha: de que classe são e se vieram pela Alma Livre. */
+	const poderesDeClasse = poderes.filter((p) => p.system?.tipo === "classe")
+		.map((p) => ({ subtipo: normalizar(p.system?.subtipo), almaLivre: !!p.flags?.[MODULE_ID]?.almaLivre }));
+
 	const magiasItens = itens.filter((i) => i.type === "magia");
 	const magias = new Set(magiasItens.map((m) => normalizar(nomeBase(m.name))));
 	const circuloMax = magiasItens.reduce((max, m) => Math.max(max, Number(m.system?.circulo) || 0), 0);
@@ -129,6 +140,8 @@ export function lerFicha(actor, { regrasClasses = {}, variantes = {} } = {}) {
 		/** Nome da raça da ficha ou "". */
 		raca: itens.find((i) => i.type === "race")?.name ?? "",
 		contarGrupo,
+		almaLivre,
+		poderesDeClasse,
 		/** Nome da divindade na ficha ("Khalmyr", "Khalmyr (fundamentalista)") ou "". */
 		divindade: String(sys.detalhes?.divindade ?? "").trim(),
 		/** A ficha tem algum poder "Prefixo: …"? (ex.: "armadilha" → "Armadilha: Laço") */

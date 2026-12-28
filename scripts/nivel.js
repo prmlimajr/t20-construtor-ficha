@@ -2,6 +2,7 @@
  * Subida de nível: o que o próximo nível concede e quais poderes podem ser escolhidos.
  * Funções puras (sem Foundry), testáveis em Node com os compêndios lidos do disco.
  */
+import { ALMA_LIVRE, ID_ALMA_LIVRE, PREFIXO_GRUPO, ehAlmaLivre, nivelAlmaLivre, classesDaAlmaLivre, classeAnotada } from "./alma-livre.js";
 import { normalizar } from "./regras.js";
 import { ELEMENTOS, escolhaDoPoder, ajusteAutomatico, escolasDaAfinidade, elementoPorDano } from "./afinidade.js";
 import { extrairPreRequisito, interpretarPreRequisito, avaliarPreRequisito, podeRepetir, limiteRepeticoes } from "./pre-requisitos.js";
@@ -119,7 +120,9 @@ export function montarNivel({
 	// marcas que podem entrar pela admissão: as das distinções do construtor e as do compêndio do suplemento
 	marcasDistincao = [],
 	// nome da distinção de uma marca (as do construtor trazem em .distincao; as do suplemento, pela pasta)
-	nomeDistincao = (m) => m.distincao ?? null
+	nomeDistincao = (m) => m.distincao ?? null,
+	// classe da Alma Livre escolhida agora na janela (ficha que ainda não a tem anotada)
+	classeAlmaLivre = null
 }) {
 	const prog = progressaoDe(progressao, classe.nome);
 	if (!prog) return { erro: "semProgressao" };
@@ -213,6 +216,13 @@ export function montarNivel({
 		const doc = buscar(a.habilidade);
 		return { id: a.id ?? normalizar(a.habilidade), habilidade: doc?.name ?? a.habilidade, doc, titulo: a.titulo, opcoes: a.opcoes ?? [], jaTem: ficha.temPoder(a.habilidade) };
 	}).filter((a) => a.doc);
+
+	// Alma Livre sem a classe anotada (escolhida na criação ou posta à mão): pede a classe, sem obrigar
+	const almaAnotada = ficha.almaLivre ? classeAnotada(dados, ficha.almaLivre.textos) : null;
+	if (ficha.almaLivre && !almaAnotada) {
+		const doc = buscar(ALMA_LIVRE, { avisar: false });
+		if (doc) anotadas.push({ id: ID_ALMA_LIVRE, habilidade: doc.name, doc, titulo: "Classe", opcoes: classesDaAlmaLivre(dados, ficha), jaTem: true, opcional: true });
+	}
 
 	// poderes que concedem outra habilidade conforme a ficha (ex.: Herança Aprimorada → Linhagem Dracônica Aprimorada)
 	const concessoes = new Map();
@@ -322,9 +332,9 @@ export function montarNivel({
 		for (const [poder, lista] of porPoder) notas.push(`${poder}: ${lista.map((x) => x.doc.name).join(", ")} entra${lista.length > 1 ? "m" : ""} na ficha neste nível.`);
 	}
 
-	const opcao = (doc) => {
+	const opcao = (doc, fichaReq = projetada, nivelDaClasse = nivelClasse) => {
 		const req = lerPreRequisito(doc);
-		const r = req ? avaliarPreRequisito(req, projetada) : { ok: true, falhas: [], avisos: [] };
+		const r = req ? avaliarPreRequisito(req, fichaReq) : { ok: true, falhas: [], avisos: [] };
 		const repetivel = podeRepetir(doc.system?.description?.value);
 		const jaTem = ficha.temPoder(doc.name);
 		// repetível com limite (Herança: duas vezes; Círculo Externo: até três)
@@ -334,7 +344,9 @@ export function montarNivel({
 		// Aumento de Atributo: "apenas uma vez por patamar para um mesmo atributo"
 		const noPatamar = ehAumentoDeAtributo(doc.name) && (ficha.niveisPoder?.(doc.name) ?? []).some((n) => n && patamarDe(n) === patamarDe(nivelPersonagem));
 		// poderes que pedem uma escolha de lista (Afinidade Maior: o elemento; Pacto Elemental: o guia)
-		const escolha = escolhaDoPoder(doc.name, projetada);
+		const escolha = ehAlmaLivre(doc.name)
+			? { titulo: "Classe da Alma Livre", opcoes: classesDaAlmaLivre(dados, ficha).map((nome) => ({ nome })) }
+			: escolhaDoPoder(doc.name, projetada);
 		const auto = ajusteAutomatico(doc.name, ficha);
 		if (ficha.semAumentoFisico && aumentoFisico(doc.name)) motivo = "Pela idade (Velho ou Ancião), você não pode escolher Aumento de Atributo para atributos físicos.";
 		else if (noPatamar) motivo = "Você já aumentou este atributo neste patamar.";
@@ -348,7 +360,7 @@ export function montarNivel({
 			// Conhecimento Mágico e afins: magias que o poder ensina ao ser escolhido (vagas a mais no nível)
 			magias: magiasDoPoder(doc),
 			// ditames: as magias que o poder ensina até o nível de classe que está sendo alcançado
-			...(doc.magiasPorNivel?.length ? ((e) => ({ magiasConcedidas: e.docs, magiasJaConhecidas: e.conhecidas }))(ensinadas(doc, (x) => x.nivel <= nivelClasse)) : {}),
+			...(doc.magiasPorNivel?.length ? ((e) => ({ magiasConcedidas: e.docs, magiasJaConhecidas: e.conhecidas }))(ensinadas(doc, (x) => x.nivel <= nivelDaClasse)) : {}),
 			...(escolha ? { escolhaPoder: { titulo: escolha.titulo, opcoes: escolha.opcoes.map((o) => ({ nome: o.nome, ajuste: o.ajuste ?? null, concede: o.concede ? buscar(o.concede, { avisar: false }) : null })) } } : {}),
 			...(auto ? { ajusteAuto: auto.ajuste, notaAuto: auto.nota } : {}),
 			preRequisito: req?.texto ?? null,
@@ -382,11 +394,37 @@ export function montarNivel({
 		.filter((p) => p.system?.tipo === "classe" && listas.has(normalizar(p.system?.subtipo)) && selecionavel(p))
 		// o "Aumento de Atributo" genérico (sem atributo, sem efeito) fica de fora; com a homebrew, todos ficam
 		.filter((p) => !ehAumentoDeAtributo(p.name) || (!aumentoPorPatamar && normalizar(p.name) !== "aumento de atributo"))
-		.map(opcao).sort(ordenar);
+		.map((p) => opcao(p)).sort(ordenar);
 	const poderesGerais = !ganhaPoder ? [] : dados.poderes
 		.filter((p) => ehGeral(p) && selecionavel(p))
 		.map((p) => ({ ...opcao(p), grupo: grupoGeral(p) }))
 		.sort(ordenar);
+
+	// Alma Livre: um poder da classe escolhida, como se fosse dela com nível de personagem –4
+	const almaLivre = ficha.almaLivre ? almaAnotada ?? classeAlmaLivre : null;
+	if (ganhaPoder && almaLivre) {
+		const listasDe = (nome) => {
+			const p = progressaoDe(progressao, nome);
+			return [p?.base, nome, ...(p?.poder?.listas ?? [])].filter(Boolean).map(normalizar);
+		};
+		const daAlma = new Set(listasDe(almaLivre));
+		const proprias = new Set([...listas, ...ficha.classes.flatMap((c) => listasDe(c.nome))]);
+		// já usou? (o poder comprado leva a marca; os postos à mão contam se só podem ter vindo da Alma Livre)
+		const usado = ficha.poderesDeClasse.some((p) => p.almaLivre || (daAlma.has(p.subtipo) && !proprias.has(p.subtipo)));
+		if (!usado) {
+			const nivelAlma = nivelAlmaLivre(nivelPersonagem);
+			const comoDaClasse = {
+				...projetada,
+				niveisDeClasse: (nome) => Math.max(projetada.niveisDeClasse(nome), daAlma.has(normalizar(nome)) ? nivelAlma : 0)
+			};
+			const jaNaLista = new Set([...poderesClasse, ...poderesGerais].map((o) => normalizar(o.nome)));
+			poderesGerais.push(...dados.poderes
+				.filter((p) => p.system?.tipo === "classe" && daAlma.has(normalizar(p.system?.subtipo)) && selecionavel(p)
+					&& !ehAumentoDeAtributo(p.name) && !jaNaLista.has(normalizar(p.name)))
+				.map((p) => ({ ...opcao(p, comoDaClasse, nivelAlma), grupo: `${PREFIXO_GRUPO}${almaLivre}`, almaLivre }))
+				.sort(ordenar));
+		}
+	}
 
 	// poderes que ensinam magias: quantas magias ainda há para aprender (as vagas do poder não passam
 	// disso, senão o nível travaria); null quando as escolas ainda vão ser escolhidas na janela
@@ -450,7 +488,7 @@ export function pendenciaNivel(nivel, { poder = null, selecoes = {}, magias = []
 			if (r.sobram) faltam.push(`desmarcar ${r.sobram} magia(s) a mais`);
 		}
 	}
-	for (const a of nivel.anotadas ?? []) if (!a.opcoes.includes(selecoes[a.id])) faltam.push(a.titulo);
+	for (const a of (nivel.anotadas ?? []).filter((x) => !x.opcional || selecoes[x.id])) if (!a.opcoes.includes(selecoes[a.id])) faltam.push(a.titulo);
 	for (const i of internasAtivas(nivel, selecoes, "opcao")) if (!i.opcoes.some((o) => o.valor === selecoes[i.id])) faltam.push(`${i.titulo} (${i.poder})`);
 	if (nivel.ganhaPoder && !poder?.disponivel) faltam.push("um poder");
 	else if (poder?.disponivel && poder.escolhaPoder && !opcaoDoPoder(poder, anotacao)) faltam.push(`${poder.escolhaPoder.titulo} (${poder.nome})`);
@@ -498,6 +536,8 @@ export function montarPlano(nivel, { classeId, poder = null, anotacao = "", sele
 		anotadas: (nivel.anotadas ?? []).filter((a) => selecoes[a.id]).map((a) => ({ doc: a.doc, texto: `${a.titulo}: ${selecoes[a.id]}` })),
 		valores: nivel.valores.filter((v) => v.modo),
 		poder: poder?.disponivel ? poder.doc : null,
+		// classe da Alma Livre que deu direito ao poder (marca o item: o direito vale um poder só)
+		almaLivre: poder?.disponivel ? poder.almaLivre ?? null : null,
 		anotacao
 	};
 }

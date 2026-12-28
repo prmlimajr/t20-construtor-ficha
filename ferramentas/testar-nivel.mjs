@@ -975,6 +975,13 @@ if (sup) {
 	ok(!r.escolhas.some((e) => e.opcoes?.some((o) => o.doc.name === "Tirar Leite de Pedra (Marca)")), "com a marca, ela sai da admissão");
 	ok(r.poderesGerais.some((o) => o.nome === "Aquele Papinho"), "com a marca, os poderes da Vigarista aparecem (Aquele Papinho)");
 
+	const semLista = [];
+	for (const p of dados.poderes) {
+		const d = distincaoDoPoder(dadosD, p);
+		if (d && !/\(marca\)\s*$/i.test(p.name) && !(ehPoderDeDistincao(dadosD, p) && poderDistincaoPermitido(dadosD, p, (n) => dadosD.distincoes.marcas.get(d)?.includes(n)))) semLista.push(`${d}: ${p.name}`);
+	}
+	ok(!semLista.length, `com a marca, todos os poderes de todas as distinções entram na lista (${dadosD.distincoes.marcas.size} distinções)${semLista.length ? `: faltam ${semLista.join(", ")}` : ""}`);
+
 	// requisitos de admissão (painel do slideout de distinções)
 	const { separarAdmissao } = await import("../scripts/distincoes.js");
 	const desc = (nome) => todas.find((m) => m.name === nome)?.system?.description?.value;
@@ -1194,6 +1201,110 @@ if (sup) {
 		ctx = await win._prepareContext();
 		conferir(!ctx.slideout && ctx.passo !== "nivel", "distinção: mudar de passo fecha o slideout");
 		console.log("  ✓ admissão em distinção pelo slideout (lista, requisitos, escolher, desmarcar)");
+	}
+
+	// a marca (escolhida no nível, na ficha ou na build) libera os poderes da distinção no passo Poder
+	{
+		const { EtapasNivel } = await import("../scripts/etapas-nivel.js");
+		const { paraNomes, paraEtapas } = await import("../scripts/builds/arvore.js");
+		const { comDistincoesDoConstrutor } = await import("../scripts/dados.js");
+		const dadosD = { ...dados, regrasClasses, regrasPoderesClasse, variantes: {}, escolas: {}, distincoes: comDistincoesDoConstrutor(null, doConstrutor) };
+		const fontes = { dados: dadosD, progressao, lerPreRequisito };
+		const grupo = "Distinção: Senhor das Chamas";
+		const marca = dadosD.poderes.find((p) => p.name === "Abraço da Chama (Marca)");
+		const doGrupo = async (et) => { et.aba = "geral"; const ctx = await et.ctxPoder(et.calcular().nivel, { nome: "Guerreiro" }); return { ctx, cards: ctx.grupos.find((g) => g.titulo === grupo)?.cards ?? [] }; };
+		const ator = Object.assign(novoAtor("Guerreiro", []), { id: "marcaNivel", name: "Marca", type: "character" });
+		Object.assign(ator.system.pericias, { sobr: { treinado: true } });
+		const ficha = virtualDe(ator, "Marca");
+		const et = new EtapasNivel(ficha, fontes);
+		conferir(!(await doGrupo(et)).cards.length, "marca: sem ela, nenhum poder da distinção");
+		et.escolherDistincao(marca.uuid);
+		const { ctx, cards } = await doGrupo(et);
+		conferir(cards.length === 5 && ctx.grupos[0].titulo === grupo, `marca escolhida no nível: os cinco poderes aparecem no topo (${cards.length})`);
+		const labaredas = cards.find((c) => c.nome === "Labaredas");
+		conferir(labaredas && !labaredas.bloqueado && cards.filter((c) => c.bloqueado && /Labaredas/.test(c.sub)).length === 4, "marca: o que tem pré-requisito cumprido pode ser escolhido; os outros mostram o motivo");
+		et.escolher(labaredas?.uuid);
+		// a build guarda e refaz a admissão com o poder da distinção no mesmo nível
+		const nomes = paraNomes(et, et.calcular());
+		const et2 = new EtapasNivel(virtualDe(ator, "Marca"), fontes);
+		const { problemas } = paraEtapas(et2, nomes);
+		conferir(!problemas.length && et2.escolha === labaredas?.uuid, `build com a marca e o poder no mesmo nível volta inteira: ${problemas.join(" ")}`);
+		const r = await aplicarEscolhas(ficha, { classeAlvo: et.classeAlvo, escolha: et.escolha, selecoes: et.selecoes }, fontes);
+		conferir(r.ok && ["Labaredas", marca.name].every((n) => ficha.items.some((i) => nomeBase(i.name) === n)), `build aplicada na ficha simulada: marca e poder entram (${r.motivo ?? "ok"})`);
+		// nível seguinte da build: a marca já está na ficha simulada
+		let depois = new EtapasNivel(ficha, fontes);
+		if (!depois.calcular().nivel.ganhaPoder) conferir(false, "marca: o 3º nível do guerreiro devia dar poder");
+		const seguintes = (await doGrupo(depois)).cards;
+		conferir(seguintes.length === 4 && seguintes.every((c) => !c.bloqueado), `build do nível seguinte: os outros quatro liberados (${seguintes.length})`);
+		// desfazer a admissão tira o poder que dependia dela
+		et2.desmarcarDistincao();
+		conferir(!et2.escolha && !(await doGrupo(et2)).cards.length, "marca desfeita: o poder da distinção sai junto");
+		console.log("  ✓ marca de distinção libera os poderes no mesmo nível, no seguinte e nas builds");
+	}
+
+	// Alma Livre: poderes da classe escolhida, um só, com nível de personagem –4
+	if (sup) {
+		const { EtapasNivel } = await import("../scripts/etapas-nivel.js");
+		const { paraNomes, paraEtapas } = await import("../scripts/builds/arvore.js");
+		const dadosA = { ...dados, regrasClasses, regrasPoderesClasse, variantes: {}, escolas: {}, poderesSuplementoSelecionaveis: true };
+		const fontes = { dados: dadosA, progressao, lerPreRequisito };
+		const alma = dadosA.poderes.find((p) => p.name === "Alma Livre");
+		const nova = (habilidades, niveis) => {
+			const a = Object.assign(novoAtor("Ladino", habilidades), { id: "almaLivre", name: "Alma", type: "character" });
+			const f = fonteDoAtor(a, "Alma");
+			f.items.find((i) => i.type === "classe").system.niveis = niveis;
+			return new AtorVirtual(f, { criarDocumento: documentoSimulado });
+		};
+		const daAlma = (et) => et.calcular().nivel.poderesGerais.filter((o) => o.almaLivre);
+		const etapas = (ator) => new EtapasNivel(ator, fontes);
+
+		// escolher o poder pede a classe numa lista
+		const ficha = nova([], 5);
+		let et = etapas(ficha);
+		conferir(!daAlma(et).length && !et.calcular().nivel.anotadas.length, "Alma Livre: sem o poder, nada muda");
+		et.escolher(alma.uuid);
+		const op = et.poderEscolhido(et.calcular().nivel);
+		conferir(op?.escolhaPoder?.opcoes.some((o) => o.nome === "Guerreiro") && !op.escolhaPoder.opcoes.some((o) => o.nome === "Ladino"), "Alma Livre: pede a classe (sem a do próprio personagem)");
+		conferir(/Classe da Alma Livre/.test(et.planoDoNivel().pendencia ?? ""), "Alma Livre: sem a classe, fica pendente");
+		let r = await aplicarEscolhas(ficha, { classeAlvo: et.classeAlvo, escolha: alma.uuid, anotacao: "Guerreiro" }, fontes);
+		conferir(r.ok, `Alma Livre: entra na ficha (${r.motivo ?? "ok"})`);
+
+		// nível seguinte: poderes do guerreiro, com nível 7 – 4 = 3
+		et = etapas(ficha);
+		const lista = daAlma(et);
+		conferir(lista.length > 10 && lista.every((o) => o.grupo === "Alma Livre: Guerreiro" && o.doc.system.subtipo === "Guerreiro"), `Alma Livre: poderes do guerreiro na lista (${lista.length})`);
+		const comNivel = lista.map((o) => ({ o, n: Number(/(\d+)º nível de guerreiro/i.exec(o.preRequisito ?? "")?.[1]) })).filter((x) => x.n);
+		conferir(comNivel.length && comNivel.filter((x) => x.n > 3).every((x) => !x.o.disponivel && /nível de guerreiro/i.test(x.o.motivo)), "Alma Livre: pré-requisito de nível conta nível de personagem –4");
+		et.aba = "geral";
+		conferir((await et.ctxPoder(et.calcular().nivel, { nome: "Ladino" })).grupos[0]?.titulo === "Alma Livre: Guerreiro", "Alma Livre: grupo no topo da aba");
+
+		// na build: guarda por nome, volta inteira e, aplicada, gasta o direito
+		const escolhido = lista.find((o) => o.disponivel);
+		et.escolher(escolhido?.doc.uuid);
+		if (!et.poderEscolhido(et.calcular().nivel)) conferir(false, "Alma Livre: nenhum poder disponível para escolher");
+		// (ladino em nível de classe par ou ímpar sempre ganha poder; escolhas fixas do nível, se houver, são outras)
+		const et2 = etapas(ficha);
+		const { problemas } = paraEtapas(et2, paraNomes(et, et.calcular()));
+		conferir(!problemas.length && et2.escolha === escolhido.doc.uuid, `Alma Livre: a build com o poder volta inteira ${problemas.join(" ")}`);
+		const anotacao = /\bescolha\b/i.test(escolhido.doc.system.description.value) ? "teste" : "";
+		r = await aplicarEscolhas(ficha, { classeAlvo: et.classeAlvo, escolha: et.escolha, anotacao }, fontes);
+		conferir(r.ok && !daAlma(etapas(ficha)).length, `Alma Livre: comprado um poder, o direito acaba (${r.motivo ?? "ok"})`);
+
+		// ficha com o poder e sem a classe (criação, posto à mão): o passo Nível pede, sem obrigar
+		const semClasse = nova([alma], 5);
+		et = etapas(semClasse);
+		conferir(et.calcular().nivel.anotadas.some((a) => a.id === "almaLivreClasse") && !daAlma(et).length && !/Classe/.test(et.pendencia(et.calcular().nivel) ?? ""), "Alma Livre sem classe: pergunta opcional no passo Nível");
+		et.selecionar("almaLivreClasse", "Bárbaro");
+		const b = daAlma(et);
+		conferir(b.length > 5, `Alma Livre sem classe: escolhida, libera já neste nível (${b.length})`);
+		et.escolher(b.find((o) => o.disponivel)?.doc.uuid);
+		const et3 = etapas(semClasse);
+		conferir(!paraEtapas(et3, paraNomes(et, et.calcular())).problemas.length && et3.escolha === et.escolha, "Alma Livre sem classe: a build guarda a classe e o poder juntos");
+		r = await aplicarEscolhas(semClasse, { classeAlvo: et.classeAlvo, escolha: alma && dadosA.poderes.find((p) => p.name === "Aumento de Atributo (Força)")?.uuid, selecoes: et.selecoes }, fontes);
+		conferir(r.ok && daAlma(etapas(semClasse)).some((o) => o.grupo === "Alma Livre: Bárbaro"), `Alma Livre sem classe: a classe fica gravada na ficha (${r.motivo ?? "ok"})`);
+		const noNome = etapas(nova([{ ...alma, name: "Alma Livre (Clérigo)" }], 5));
+		conferir(daAlma(noNome).some((o) => o.grupo === "Alma Livre: Clérigo"), "Alma Livre com a classe no nome do item");
+		console.log(`  ✓ Alma Livre libera um poder da classe escolhida (subida de nível e builds; ${escolhido.nome})`);
 	}
 
 	const caminhoRetrato = path.join(aqui, "retratos/subir-nivel.json");
